@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet-draw@1.0.4/dist/leaflet.draw.css" integrity="sha384-NZLkVuBRMEeB4VeZz27WwTRvlhec30biQ8Xx7zG7JJnkvEKRg5qi6BNbEXo9ydwv" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
 <style>
 :root{
   --fondo:#e6eae7; --hundido:#dde2de; --tinta:#1d2b27; --tinta2:#4d5d57; --linea:#cdd5d0; --fuerte:#21433a;
@@ -83,6 +83,7 @@ svg.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .acc{display:flex;gap:10px;margin:9px 0 2px 32px}
 .acc .btn{min-height:38px}
 .vacio{color:var(--tinta2);padding:16px 0}
+.pie .ancho{grid-column:1/-1}
 .pie{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--linea)}
 
 /* Controles sobre el mapa */
@@ -96,7 +97,7 @@ svg.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #zonaHerr{display:grid;padding:12px 20px;border-right:1px solid var(--linea)}
 #zonaHerr>*{grid-area:1/1}
 .oculto{visibility:hidden}
-#herr{display:grid;grid-template-columns:repeat(6,84px);gap:10px;align-items:center}
+#herr{display:grid;grid-template-columns:repeat(3,110px);gap:10px;align-items:center}
 #herr .btn{flex-direction:column;gap:3px;min-height:54px;padding:0 4px;font-size:13px;width:100%}
 #dibujo{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
 #guia{font-size:15px;line-height:1.25}
@@ -121,7 +122,6 @@ svg.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .leaflet-popup-content{font:400 15px/1.35 var(--texto);margin:16px}
 .leaflet-popup-content p{margin:0 0 12px}
 .leaflet-popup-tip{background:var(--fondo)}
-.trazando{touch-action:none!important;cursor:crosshair}
 
 /* Ventanas */
 dialog{border:0;border-radius:22px;background:var(--fondo);color:var(--tinta);padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 18px 60px rgba(20,38,32,.4)}
@@ -131,7 +131,14 @@ dialog p{margin:6px 0 0;color:var(--tinta2);font-size:15px}
 form .fila{margin-top:14px}
 form label.t{display:block;font-weight:600;font-size:15px;margin-bottom:5px}
 form legend{font-weight:600;font-size:15px}
-textarea.campo{resize:vertical;min-height:84px;display:block}
+textarea.campo{resize:vertical;min-height:66px;display:block}
+.foto img,#fSinFoto{display:block;width:100%;height:130px;border-radius:14px;background:var(--hundido)}
+.foto img{object-fit:contain}
+#fSinFoto{display:grid;place-items:center;color:var(--tinta2);font-size:15px;box-shadow:var(--hundir)}
+.foto .fin{margin-top:12px}
+.it.cf{grid-template-columns:22px 1fr 64px}
+.it .mini{width:64px;height:64px;object-fit:cover;border-radius:12px;background:var(--hundido)}
+.it a{color:inherit}
 .fin{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .fin .ancho{grid-column:1/-1}
 #aviso{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1100;background:var(--tinta);color:#fff;border-radius:16px;padding:10px 16px;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);font-size:15px;box-shadow:0 6px 22px rgba(0,0,0,.3)}
@@ -140,7 +147,7 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
 @container (max-width:1399px){
   #barra{grid-template-columns:1fr}
   #zonaHerr{border-right:0;border-bottom:1px solid var(--linea);padding:10px 12px}
-  #herr{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  #herr{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   #herr .btn{flex-direction:row;gap:8px;min-height:42px;font-size:15px}
   #gps{padding:8px 12px}
 }
@@ -207,6 +214,7 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
     <div class="pie">
       <button class="btn" type="button" id="exportar">Exportar JSON</button>
       <button class="btn" type="button" id="importar">Importar JSON</button>
+      <button class="btn ancho" type="button" id="bajarMapa" hidden>Descargar mapa sin internet (10 MB)</button>
       <input type="file" id="archivo" accept=".json,application/json" hidden>
     </div>
   </aside>
@@ -231,10 +239,7 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
     <div id="barra">
       <div id="zonaHerr">
         <div id="herr" role="group" aria-label="Herramientas de dibujo">
-          <button class="btn" type="button" data-h="poligono"><svg class="ico"><use href="#i-poligono"/></svg>Polígono</button>
-          <button class="btn" type="button" data-h="rectangulo"><svg class="ico"><use href="#i-rectangulo"/></svg>Rectángulo</button>
-          <button class="btn" type="button" data-h="cuadrado"><svg class="ico"><use href="#i-cuadrado"/></svg>Cuadrado</button>
-          <button class="btn" type="button" data-h="rombo"><svg class="ico"><use href="#i-rombo"/></svg>Rombo</button>
+          <button class="btn" type="button" data-h="poligono"><svg class="ico"><use href="#i-poligono"/></svg>Sector</button>
           <button class="btn" type="button" data-h="ruta"><svg class="ico"><use href="#i-ruta"/></svg>Calles</button>
           <button class="btn" type="button" data-h="edificio"><svg class="ico"><use href="#i-edificio"/></svg>Edificio</button>
         </div>
@@ -262,7 +267,13 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
 <dialog id="ficha" aria-labelledby="fTit">
   <form id="fForm" novalidate>
     <h2 id="fTit" tabindex="-1" style="outline:0"></h2><p id="fSub"></p>
+    <div class="fila foto" id="fFotoFila">
+      <img id="fFoto" alt="Foto del edificio" hidden><div id="fSinFoto">Sin foto</div>
+      <div class="fin"><button class="btn" type="button" id="fTomar">Sacar foto</button><button class="btn" type="button" id="fQuitar">Quitar foto</button></div>
+      <input type="file" id="fArch" accept="image/*" capture="environment" hidden>
+    </div>
     <div class="fila"><label class="t" for="fNom">Nombre</label><input class="campo" id="fNom" maxlength="120" autocomplete="off"></div>
+    <div class="fila" id="fCelFila"><label class="t" for="fCel">Celular</label><input class="campo" id="fCel" type="tel" maxlength="30" autocomplete="off" placeholder="Ej.: 70012345"></div>
     <div class="fila"><fieldset class="estados" id="fEst"><legend>Estado</legend></fieldset></div>
     <div class="fila"><label class="t" for="fFec">Fecha</label><input class="campo" id="fFec" type="date"></div>
     <div class="fila"><label class="t" for="fNot">Notas</label><textarea class="campo" id="fNot" maxlength="4000"></textarea></div>
@@ -337,6 +348,7 @@ function avisar(txt,deshacer){
 }
 
 /* ---------- Validación de datos (almacenados o importados) ---------- */
+const limpiarCel = t => String(t||'').replace(/[^\d+() -]/g,'').trim().slice(0,30);
 function limpiar(e){
   if(!e || typeof e!=='object' || !Object.hasOwn(TIPOS,e.tipo)) return null;
   const punto = p => Array.isArray(p) && p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0])<=90 && Math.abs(p[1])<=180 ? [p[0],p[1]] : null;
@@ -353,11 +365,30 @@ function limpiar(e){
     estado: Object.hasOwn(ESTADOS,e.estado) ? e.estado : 'pendiente',
     coords, creado: Number.isFinite(e.creado) ? e.creado : Date.now()
   };
+  if(e.tipo==='edificio'){ r.celular=limpiarCel(e.celular); r.foto=!!e.foto; }
   if(e.tipo==='sector') r.forma=forma;
   if(e.tipo==='ruta'){ r.origen=e.origen==='gps'?'gps':'manual'; r.metros=Math.round(largoRuta(coords)); if(Number.isFinite(e.duracion)) r.duracion=e.duracion; }
   return r;
 }
 const cargar = () => {const d=leer(K_DATOS); return Array.isArray(d) ? d.map(limpiar).filter(Boolean) : [];};
+
+/* ---------- Fotos (IndexedDB: localStorage es muy pequeño para imágenes) ---------- */
+let bd=null; const urls={};
+const abrirBd=()=>bd||(bd=new Promise((ok,no)=>{ const q=indexedDB.open('prospeccion',1); q.onupgradeneeded=()=>q.result.createObjectStore('fotos'); q.onsuccess=()=>ok(q.result); q.onerror=()=>{bd=null; no(q.error);}; }));
+async function fotos(modo,fn){ const d=await abrirBd(); return new Promise((ok,no)=>{ const t=d.transaction('fotos',modo), q=fn(t.objectStore('fotos')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); }); }
+const olvidarUrl=id=>{ if(urls[id]){URL.revokeObjectURL(urls[id]); delete urls[id];} };
+const guardarFoto=(id,b)=>fotos('readwrite',s=>s.put(b,id)).then(()=>olvidarUrl(id));
+const leerFoto=id=>fotos('readonly',s=>s.get(id));
+async function urlFoto(id){ if(!urls[id]){ const b=await leerFoto(id); if(b&&!urls[id]) urls[id]=URL.createObjectURL(b); } return urls[id]||''; }
+// Reduce la foto a 1280 px para que ocupe poco
+function reducir(arch){ return new Promise((ok,no)=>{
+  const u=URL.createObjectURL(arch), im=new Image(); im.onerror=()=>{URL.revokeObjectURL(u); no();};
+  im.onload=()=>{ const k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
+    c.toBlob(b=>b?ok(b):no(),'image/jpeg',.75); };
+  im.src=u; }); }
+const aTexto=b=>new Promise((ok,no)=>{const l=new FileReader(); l.onload=()=>ok(l.result); l.onerror=no; l.readAsDataURL(b);});
+function deTexto(t){ const m=typeof t==='string'&&t.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/); if(!m) return null; try{ return new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]}); }catch(e){ return null; } }
 
 /* ---------- Estado ---------- */
 let datos = cargar();
@@ -373,13 +404,22 @@ const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
 // OpenStreetMap rechaza páginas abiertas como archivo local (no envían remitente).
 // En ese caso se usa el mapa de calles de Esri.
 const local = location.protocol!=='http:' && location.protocol!=='https:';
+// Mapa descargado (datos de OpenStreetMap): cubre Santa Cruz, Warnes, Cotoca, La Guardia y El Torno
+const ARCHIVO_MAPA='santa-cruz.pmtiles', CACHE_MAPA='mapa-santa-cruz', PESO_MAPA=10016880;
+const COBERTURA=L.latLngBounds([-18.02,-63.45],[-17.45,-62.95]);
+let conLocal=false;
+// Donde hay mapa descargado no se piden cuadros a internet
+const Calles0=L.TileLayer.extend({_isValidTile(c){
+  if(conLocal&&this.options.clase!=null&&COBERTURA.overlaps(this._tileCoordsToBounds(c))) return false;
+  return L.TileLayer.prototype._isValidTile.call(this,c);
+}});
 const calles = clase => local
-  ? L.tileLayer(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,className:clase,attribution:'Mapa &copy; Esri'})
-  : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:clase,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+  ? new Calles0(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,className:clase,clase,attribution:'Mapa &copy; Esri'})
+  : new Calles0('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:clase,clase,crossOrigin:'anonymous',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
 const capas = {
-  mapa: calles(''),
-  satelite: L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imágenes &copy; Esri, Maxar, Earthstar Geographics'}),
-  limpio: calles('claro') // CARTO exige clave de acceso: se usa el mismo mapa en tonos grises claros
+  mapa: L.layerGroup([calles('')]),
+  satelite: L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,crossOrigin:'anonymous',attribution:'Imágenes &copy; Esri, Maxar, Earthstar Geographics'}),
+  limpio: L.layerGroup([calles('claro')])
 };
 function ponerCapa(n){
   if(!Object.hasOwn(capas,n)) n='mapa';
@@ -392,6 +432,39 @@ document.querySelectorAll('[data-capa]').forEach(b=>b.onclick=()=>{ponerCapa(b.d
 map.on('moveend',guardarVista);
 $('acercar').onclick=()=>map.zoomIn(); $('alejar').onclick=()=>map.zoomOut();
 new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('mapa'));
+
+/* ---------- Mapa sin internet ---------- */
+const script=(src,integrity)=>new Promise((ok,no)=>{const e=document.createElement('script'); Object.assign(e,{src,integrity,crossOrigin:'anonymous',onload:ok,onerror:no}); document.head.append(e);});
+async function usarMapaLocal(resp){
+  const blob=await resp.blob();
+  await Promise.all([
+    script('https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js','sha384-pbKNZbDshUsLnZMIVsn/t+j3xEY9PGfuX5Z22l5rcy/obXz3EwaMx1F5d9sRsJMn'),
+    script('https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js','sha384-pAKrddYWxjFAIJwatOtmmtq9ebz3ZwluHCEg3pqOMpOporUofLqz/l5hs+0LAWaH')]);
+  const fuente=new pmtiles.PMTiles({getKey:()=>ARCHIVO_MAPA,getBytes:async(o,l)=>({data:await blob.slice(o,o+l).arrayBuffer()})});
+  await fuente.getHeader();
+  const crear=flavor=>protomapsL.leafletLayer({url:fuente,flavor,lang:'es',maxDataZoom:15,maxZoom:20,bounds:COBERTURA,zIndex:2,attribution:'<a href="https://protomaps.com">Protomaps</a>'});
+  conLocal=true; capas.mapa.addLayer(crear('light')); capas.limpio.addLayer(crear('white'));
+  ponerCapa(vista.capa);
+  $('bajarMapa').textContent='Mapa sin internet listo'; $('bajarMapa').disabled=true;
+}
+async function bajarMapa(){
+  const b=$('bajarMapa'); b.disabled=true; b.textContent='Descargando 0 %';
+  try{
+    const r=await fetch(ARCHIVO_MAPA,{cache:'no-store'}); if(!r.ok) throw 0;
+    const total=+r.headers.get('content-length')||PESO_MAPA, l=r.body.getReader(), partes=[]; let n=0;
+    for(;;){ const {done,value}=await l.read(); if(done) break; partes.push(value); n+=value.length; b.textContent='Descargando '+Math.min(99,Math.round(n/total*100))+' %'; }
+    const datosMapa=new Blob(partes); if(n<total) throw 0;
+    const c=await caches.open(CACHE_MAPA); await c.put(ARCHIVO_MAPA,new Response(datosMapa));
+    if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+    await usarMapaLocal(await c.match(ARCHIVO_MAPA));
+    avisar('Listo. El portal y el mapa de Santa Cruz ya abren sin internet.');
+  }catch(e){ b.disabled=false; b.textContent='Descargar mapa sin internet (10 MB)'; avisar('No se pudo descargar el mapa. Revise su conexión e intente de nuevo.'); }
+}
+if(!local&&window.caches&&navigator.serviceWorker){
+  $('bajarMapa').hidden=false; $('bajarMapa').onclick=bajarMapa;
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  caches.open(CACHE_MAPA).then(c=>c.match(ARCHIVO_MAPA)).then(r=>r&&usarMapaLocal(r)).catch(()=>avisar('No se pudo abrir el mapa descargado.'));
+}
 
 /* ---------- Panel ---------- */
 const app=$('app');
@@ -447,8 +520,10 @@ function listar(v){
     const s=document.createElement('span'); s.textContent=ESTADOS[e.estado].t;
     const f=document.createElement('span'); f.textContent=fechaCorta(e.fecha)+(e.tipo==='ruta'?', '+km(e.metros)+' km'+(e.origen==='gps'?' por GPS':''):'');
     tx.append(b,s,f);
+    if(e.celular){const t=document.createElement('span'), a=document.createElement('a'); a.href='tel:'+e.celular.replace(/[^\d+]/g,''); a.textContent=e.celular; t.append('Celular ',a); tx.append(t);}
     if(e.notas){const n=document.createElement('span'); n.className='nota'; n.textContent=e.notas; tx.append(n);}
     it.append(ic,tx);
+    if(e.foto){ it.classList.add('cf'); const im=document.createElement('img'); im.className='mini'; im.alt='Foto de '+e.nombre; urlFoto(e.id).then(u=>{if(u) im.src=u;}).catch(()=>{}); it.append(im); }
     const a=document.createElement('div'); a.className='acc';
     a.append(boton('centrar','Centrar',e.nombre,()=>centrar(e)), boton('editar','Editar',e.nombre,()=>{terminarModo(); abrirFicha(e);}), boton('borrar','Borrar',e.nombre,()=>borrar(e)));
     li.append(it,a); ul.append(li);
@@ -480,32 +555,45 @@ Object.entries(ESTADOS).forEach(([k,s])=>{
 
 /* ---------- Ficha para guardar y editar ---------- */
 // op: {nuevo, alGuardar, alCancelar, cancelar, extra:{t,fn}}
-let ficha=null;
+let ficha=null, fotoNueva; // undefined: sin cambios, null: quitada, Blob: nueva
+function verFoto(u){ $('fFoto').hidden=!u; $('fSinFoto').hidden=!!u; if(u) $('fFoto').src=u; else $('fFoto').removeAttribute('src'); $('fTomar').textContent=u?'Cambiar foto':'Sacar foto'; $('fQuitar').disabled=!u; }
+$('fTomar').onclick=()=>$('fArch').click();
+$('fQuitar').onclick=()=>{fotoNueva=null; verFoto('');};
+$('fArch').onchange=async ev=>{ const a=ev.target.files[0], f=ficha; ev.target.value=''; if(!a) return;
+  try{ const b=await reducir(a); if(ficha!==f) return; fotoNueva=b; verFoto(await aTexto(b)); }catch(e){ avisar('No se pudo leer la foto. Intente de nuevo.'); } };
 function abrirFicha(e,op){
   op=op||{}; ficha={e,op};
   $('fTit').textContent=(op.nuevo?'Guardar ':'Editar ')+TIPOS[e.tipo].toLowerCase();
   $('fSub').textContent=e.tipo==='ruta'?km(e.metros)+' km'+(e.duracion?', '+reloj(e.duracion):''):''; $('fSub').hidden=e.tipo!=='ruta';
   $('fNom').value=e.nombre; $('fNom').placeholder=e.tipo==='edificio'?'Ej.: Condominio Las Palmas':'Ej.: Equipetrol Norte';
+  const ed=e.tipo==='edificio'; $('fFotoFila').hidden=$('fCelFila').hidden=!ed; $('fCel').value=e.celular||''; fotoNueva=undefined; verFoto('');
+  if(ed&&e.foto){ const f=ficha; urlFoto(e.id).then(u=>{ if(ficha===f&&fotoNueva===undefined) verFoto(u); }).catch(()=>{}); }
   $('fFec').value=e.fecha; $('fNot').value=e.notas;
   document.querySelector('#fEst [value='+e.estado+']').checked=true;
   $('fNo').textContent=op.cancelar||'Cancelar';
   let ex=op.extra;
-  if(!ex && !op.nuevo && e.origen!=='gps') ex={t:e.tipo==='edificio'?'Mover en el mapa':'Modificar trazado en el mapa',fn:()=>{aplicarFicha(); cerrarFicha(); editarTrazo(e.id);}};
+  if(!ex && !op.nuevo && e.origen!=='gps') ex={t:e.tipo==='edificio'?'Mover en el mapa':'Modificar trazado en el mapa',fn:()=>guardarFicha(()=>editarTrazo(e.id))};
   $('fExtra').hidden=!ex; if(ex){$('fExtra').textContent=ex.t; $('fExtra').onclick=ex.fn;}
   $('ficha').showModal();
   $(movil()?'fTit':'fNom').focus();
 }
-function aplicarFicha(){
-  const {e,op}=ficha, r=Object.assign({},e,{
+async function aplicarFicha(){
+  const {e,op}=ficha, nf=fotoNueva; let falla=false;
+  if(nf) try{ await guardarFoto(e.id,nf); }catch(x){ falla=true; }
+  const r=Object.assign({},e,{
     nombre:$('fNom').value.trim()||TIPOS[e.tipo]+' '+fechaCorta($('fFec').value||hoy()), notas:$('fNot').value.trim(),
     fecha:$('fFec').value, estado:document.querySelector('#fEst input:checked').value });
+  if(r.tipo==='edificio'){ r.celular=limpiarCel($('fCel').value); r.foto=nf===undefined?!!e.foto:!!nf&&!falla; }
   const i=datos.findIndex(x=>x.id===r.id); if(i<0) datos.push(r); else datos[i]=r;
   if(!visible(r)){ vista.filtros.push(r.estado); document.querySelector('[name=filtro][value='+r.estado+']').checked=true; guardarVista(); }
-  const ok=guardar(); pintar(); if(op.alGuardar) op.alGuardar(ok); return ok;
+  const ok=guardar(); pintar(); if(op.alGuardar) op.alGuardar(ok);
+  if(falla){ avisar('Se guardó el registro, pero no la foto: el dispositivo no tiene espacio.'); return false; } return ok;
 }
 function cerrarFicha(){ ficha=null; $('ficha').close(); }
-function cancelarFicha(){ const f=ficha; cerrarFicha(); if(f&&f.op.alCancelar) f.op.alCancelar(); }
-$('fForm').onsubmit=ev=>{ev.preventDefault(); const ok=aplicarFicha(); cerrarFicha(); if(ok) avisar('Guardado');};
+function cancelarFicha(){ if(guardando) return; const f=ficha; cerrarFicha(); if(f&&f.op.alCancelar) f.op.alCancelar(); }
+let guardando=false;
+async function guardarFicha(luego){ if(guardando||!ficha) return; guardando=true; try{ const ok=await aplicarFicha(); cerrarFicha(); luego(ok); } finally{ guardando=false; } }
+$('fForm').onsubmit=ev=>{ev.preventDefault(); guardarFicha(ok=>{ if(ok) avisar('Guardado'); });};
 $('fNo').onclick=cancelarFicha;
 $('ficha').oncancel=ev=>{ev.preventDefault(); cancelarFicha();};
 
@@ -544,43 +632,9 @@ const tactil = Base => Base.extend({
 });
 const Calles=tactil(L.Draw.Polyline), Poligono=tactil(L.Draw.Polygon);
 
-// Rectángulo, cuadrado y rombo: se trazan arrastrando, con mouse o con el dedo.
-const Arrastre=L.Draw.Feature.extend({
-  initialize(m,o){ this.type='rectangle'; L.Draw.Feature.prototype.initialize.call(this,m,o); },
-  addHooks(){
-    L.Draw.Feature.prototype.addHooks.call(this);
-    const m=this._map, c=this._c=m.getContainer(); c.classList.add('trazando'); this._arr=m.dragging.enabled(); m.dragging.disable();
-    this._tooltip.updateContent({text:'Arrastre de una esquina a la otra'});
-    this._ev={pointerdown:e=>{ if(this._id!=null||e.button>0||!e.isPrimary) return; e.preventDefault(); this._id=e.pointerId; this._a=m.mouseEventToContainerPoint(e); try{c.setPointerCapture(e.pointerId);}catch(x){} },
-      pointermove:e=>{ this._tooltip.updatePosition(m.mouseEventToLatLng(e)); if(e.pointerId===this._id) this._trazar(m.mouseEventToContainerPoint(e)); },
-      pointerup:e=>{ if(e.pointerId!==this._id) return; const b=m.mouseEventToContainerPoint(e); this._id=null;
-        if(b.distanceTo(this._a)<14){ this._quitar(); return; }
-        this._trazar(b); const l=L.polygon(this._f.getLatLngs());
-        // Se espera a que termine el toque antes de abrir la ficha
-        setTimeout(()=>{ if(!this.enabled()) return; this._fireCreatedEvent(l); this.disable(); },60); },
-      pointercancel:()=>{this._id=null; this._quitar();},
-      touchmove:e=>{ if(e.cancelable) e.preventDefault(); }}; // evita que el navegador lo tome como desplazamiento
-    for(const k in this._ev) c.addEventListener(k,this._ev[k],{capture:true,passive:false});
-  },
-  removeHooks(){
-    L.Draw.Feature.prototype.removeHooks.call(this);
-    for(const k in this._ev) this._c.removeEventListener(k,this._ev[k],true);
-    this._c.classList.remove('trazando'); if(this._arr) this._map.dragging.enable(); this._id=null; this._quitar();
-  },
-  _quitar(){ if(this._f){this._map.removeLayer(this._f); this._f=null;} },
-  _trazar(b){
-    const a=this._a; let dx=b.x-a.x, dy=b.y-a.y;
-    if(this.options.forma==='cuadrado'){const l=Math.max(Math.abs(dx),Math.abs(dy)); dx=dx<0?-l:l; dy=dy<0?-l:l;}
-    const p=this.options.forma==='rombo' ? [[dx/2,0],[dx,dy/2],[dx/2,dy],[0,dy/2]] : [[0,0],[dx,0],[dx,dy],[0,dy]];
-    const g=p.map(q=>this._map.containerPointToLatLng([a.x+q[0],a.y+q[1]]));
-    if(this._f) this._f.setLatLngs(g); else this._f=L.polygon(g,estilo).addTo(this._map);
-  }
-});
-
 const estilo={color:'#21433a',weight:4,opacity:.9,fillOpacity:.18};
 const GUIAS={
-  poligono:['Sector','Marque los vértices'], rectangulo:['Rectángulo','Arrastre en el mapa'], cuadrado:['Cuadrado','Arrastre en el mapa'],
-  rombo:['Rombo','Arrastre en el mapa'], ruta:['Calles','Marque cada esquina'], edificio:['Edificio','Toque su ubicación']
+  poligono:['Sector','Marque los vértices'], ruta:['Calles','Marque cada esquina'], edificio:['Edificio','Toque su ubicación']
 };
 let modo=null; // {h,herr} al dibujar, {editar,capa} al modificar un trazo
 const PUNTOS=['poligono','ruta'];
@@ -596,7 +650,7 @@ const guia=(a,b)=>{$('guia').children[0].textContent=a; $('guia').children[1].te
 function empezar(h){
   terminarModo(); if(movil()) panel(false); map.closePopup(); siguiendo=false;
   const op={shapeOptions:estilo,showArea:false,metric:true,feet:false,maxGuideLineLength:2000};
-  const herr= h==='poligono'?new Poligono(map,op): h==='ruta'?new Calles(map,op): h==='edificio'?new L.Draw.Marker(map,{icon:pin(ESTADOS.pendiente.c)}): new Arrastre(map,{forma:h});
+  const herr= h==='poligono'?new Poligono(map,op): h==='ruta'?new Calles(map,op): new L.Draw.Marker(map,{icon:pin(ESTADOS.pendiente.c)});
   modo={h,herr}; interfazModo(); guia(...GUIAS[h]); herr.enable();
 }
 function terminarModo(){
@@ -660,7 +714,7 @@ $('fBuscar').onsubmit=async ev=>{
     const r=await fetch(u); if(!r.ok) throw 0; const d=await r.json(); if(n!==pedido) return;
     if(!d.length) return msgRes('Sin resultados. Pruebe con la calle, el barrio o el nombre del edificio.');
     res.replaceChildren(...d.map(x=>{const b=document.createElement('button'); b.type='button'; b.textContent=x.display_name; b.onclick=()=>irA(x); return b;})); res.hidden=false;
-  }catch(e){ if(n===pedido) msgRes('No se pudo buscar. Revise su conexión e intente de nuevo.'); }
+  }catch(e){ if(n===pedido) msgRes(navigator.onLine?'No se pudo buscar. Intente de nuevo.':'El buscador necesita internet. El resto del portal sigue funcionando.'); }
 };
 $('q').oninput=()=>{ if(!$('q').value){pedido++; cerrarRes();} };
 document.addEventListener('pointerdown',e=>{ if(!$('fBuscar').contains(e.target)) cerrarRes(); });
@@ -756,30 +810,36 @@ $('gpsFin').onclick=()=>{
 })();
 
 /* ---------- Exportar e importar ---------- */
-$('exportar').onclick=()=>{
+$('exportar').onclick=async()=>{
   if(!datos.length) return avisar('Todavía no hay registros para exportar.');
-  const b=new Blob([JSON.stringify({aplicacion:'prospeccion-edificios',version:1,exportado:new Date().toISOString(),registros:datos},null,2)],{type:'application/json'});
+  const lista=[]; let sin=0;
+  for(const e of datos){ if(!e.foto){lista.push(e); continue;} let f=null; try{const x=await leerFoto(e.id); f=x&&await aTexto(x);}catch(x){} if(!f) sin++; lista.push(f?Object.assign({},e,{fotoDatos:f}):e); }
+  if(sin) avisar('Fotos que no se pudieron incluir: '+sin);
+  const b=new Blob([JSON.stringify({aplicacion:'prospeccion-edificios',version:1,exportado:new Date().toISOString(),registros:lista},null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='prospeccion-'+hoy()+'.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 };
-let entrantes=[];
+let entrantes=[], fotosEnt=new Map();
 $('importar').onclick=()=>$('archivo').click();
 $('archivo').onchange=async ev=>{
   const f=ev.target.files[0]; ev.target.value=''; if(!f) return;
   let d; try{ d=JSON.parse(await f.text()); }catch(e){ return avisar('El archivo no es un JSON válido.'); }
   const l=Array.isArray(d)?d:d&&d.registros; if(!Array.isArray(l)) return avisar('El archivo no contiene registros de este portal.');
-  const m=new Map(); l.map(limpiar).filter(Boolean).forEach(e=>m.set(e.id,e)); entrantes=[...m.values()];
+  const m=new Map(); fotosEnt=new Map();
+  l.forEach(x=>{ const e=limpiar(x); if(!e) return; m.set(e.id,e); if(e.tipo==='edificio'){ const f=deTexto(x.fotoDatos), a=datos.find(y=>y.id===e.id); if(f) fotosEnt.set(e.id,f); e.foto=!!f||!!(a&&a.foto); } }); entrantes=[...m.values()];
   if(!entrantes.length) return avisar('El archivo no contiene registros de este portal.');
   const mal=l.length-entrantes.length;
   $('iTxt').textContent='El archivo trae '+entrantes.length+(entrantes.length===1?' registro':' registros')+(mal?' ('+mal+' no se pudieron leer)':'')+' y aquí hay '+datos.length+'. Al agregar, los que ya existen se actualizan con la versión del archivo.';
   $('dImp').showModal();
 };
-function importar(reemplazar){
-  terminarModo(); const antes=datos, ids=new Set(entrantes.map(e=>e.id));
+async function importar(reemplazar){
+  terminarModo(); $('dImp').close(); let malas=0;
+  for(const [id,f] of fotosEnt) try{ await guardarFoto(id,f); }catch(x){ malas++; const e=entrantes.find(y=>y.id===id); if(e) e.foto=false; }
+  const antes=datos, ids=new Set(entrantes.map(e=>e.id));
   datos=(reemplazar?[]:datos.filter(e=>!ids.has(e.id))).concat(entrantes);
-  $('dImp').close(); guardar(); pintar();
+  guardar(); pintar();
   const pts=[]; entrantes.forEach(e=>pts.push(...(e.tipo==='edificio'?[e.coords]:e.tipo==='ruta'?e.coords.flat():e.coords)));
   siguiendo=false; map.fitBounds(L.latLngBounds(pts),{padding:[50,50],maxZoom:17}); if(movil()) panel(false);
-  avisar('Registros importados: '+entrantes.length,()=>{datos=antes; guardar(); pintar();});
+  avisar('Registros importados: '+entrantes.length+(malas?'. Fotos sin espacio: '+malas:''),()=>{datos=antes; guardar(); pintar();});
 }
 $('iSumar').onclick=()=>importar(false); $('iReem').onclick=()=>importar(true); $('iNo').onclick=()=>$('dImp').close();
 
@@ -787,6 +847,8 @@ $('iSumar').onclick=()=>importar(false); $('iReem').onclick=()=>importar(true); 
 addEventListener('storage',e=>{ if(e.key===K_DATOS&&!modo){ datos=cargar(); pintar(); } });
 
 pintar(); pintarGps();
+// Libera las fotos de edificios ya borrados
+fotos('readonly',s=>s.getAllKeys()).then(ks=>{ const v=new Set(cargar().map(e=>e.id)); ks.filter(k=>!v.has(k)).forEach(k=>fotos('readwrite',s=>s.delete(k))); }).catch(()=>{});
 })();
 </script>
 </body>
