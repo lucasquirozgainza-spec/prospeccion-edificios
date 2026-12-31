@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#e6eae7">
+<title>Prospección de edificios</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet-draw@1.0.4/dist/leaflet.draw.css" integrity="sha384-NZLkVuBRMEeB4VeZz27WwTRvlhec30biQ8Xx7zG7JJnkvEKRg5qi6BNbEXo9ydwv" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+:root{
+  --fondo:#e6eae7; --hundido:#dde2de; --tinta:#1d2b27; --tinta2:#4d5d57; --linea:#cdd5d0; --fuerte:#21433a;
+  --visitado:#2468b0; --seguimiento:#c77f00; --cliente:#1f8a4c; --pendiente:#c03a32;
+  --sombra:2px 2px 6px rgba(120,138,130,.42), -2px -2px 6px rgba(255,255,255,.85);
+  --hundir:inset 2px 2px 5px rgba(120,138,130,.45), inset -2px -2px 5px rgba(255,255,255,.8);
+  --texto:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --titulo:"Source Serif 4",Georgia,serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:400 16px/1.4 var(--texto);color:var(--tinta);background:var(--fondo);overflow:hidden}
+h1,h2{font-family:var(--titulo);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:23px;line-height:1.2} h2{font-size:18px;line-height:1.3}
+.cifra{font-variant-numeric:tabular-nums}
+svg.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+[hidden]{display:none!important}
+
+/* Botones: una sola forma */
+.btn{font:600 15px/1 var(--texto);color:var(--tinta);background:var(--fondo);border:0;border-radius:999px;min-height:42px;padding:0 16px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--sombra);cursor:pointer;white-space:nowrap;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:#edf0ee}
+.btn:active,.btn[aria-pressed=true]{box-shadow:var(--hundir);background:var(--hundido)}
+.btn.fuerte{background:var(--fuerte);color:#fff}
+.btn.fuerte:hover{background:#2b5549}
+.btn.fuerte:active{box-shadow:inset 2px 2px 5px rgba(0,0,0,.4)}
+.btn:disabled{color:#87938e;background:var(--fondo);box-shadow:none;cursor:default}
+.btn.solo{width:50px;padding:0;flex:none}
+:focus-visible{outline:3px solid #2468b0;outline-offset:2px}
+
+/* Estructura */
+#app{display:flex;height:100vh;height:100dvh}
+#panel{width:368px;flex:none;background:var(--fondo);display:flex;flex-direction:column;border-right:1px solid var(--linea);
+  transition:margin-left .22s ease,transform .22s ease,visibility .22s;z-index:30;min-height:0}
+#app.cerrado #panel{margin-left:-368px;visibility:hidden}
+#cuerpo{container-type:inline-size;flex:1;min-width:0;display:flex;flex-direction:column}
+#marco{flex:1;position:relative;min-height:0;isolation:isolate}
+#mapa{position:absolute;inset:0;background:#dfe5e1;font-family:var(--texto)}
+#velo{display:none}
+
+.cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 12px}
+#cerrarPanel{display:none}
+.conteo{display:grid;grid-template-columns:repeat(3,1fr);margin:0 20px;padding:10px 0;border-block:1px solid var(--linea)}
+.conteo div{min-width:0}
+.conteo dt{font-size:14px;color:var(--tinta2)}
+.conteo dd{margin:0;font:600 24px/1.2 var(--titulo);font-variant-numeric:tabular-nums lining-nums}
+.conteo div{display:flex;flex-direction:column-reverse}
+.sec{padding:14px 20px 0}
+.buscar{position:relative;display:flex;gap:10px}
+.campo{font:400 16px/1.3 var(--texto);color:var(--tinta);width:100%;min-width:0;background:var(--hundido);border:0;border-radius:14px;padding:10px 14px;box-shadow:var(--hundir)}
+.campo::placeholder{color:#5f6e68}
+#resultados{position:absolute;top:50px;left:0;right:0;background:#f4f6f5;border-radius:14px;box-shadow:0 8px 24px rgba(30,50,42,.28);z-index:5;max-height:300px;overflow:auto;padding:6px}
+#resultados button{display:block;width:100%;text-align:left;font:400 15px/1.35 var(--texto);color:var(--tinta);background:none;border:0;border-radius:10px;padding:10px;cursor:pointer}
+#resultados button:hover,#resultados button:focus-visible{background:var(--hundido)}
+#resultados p{margin:0;padding:10px;font-size:15px;color:var(--tinta2)}
+.estados{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;border:0;margin:0;padding:0}
+.estados legend{padding:0;margin-bottom:2px}
+.estados label{display:flex;align-items:center;gap:9px;min-height:38px;cursor:pointer;font-size:15px;line-height:1.15}
+.estados input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--c)}
+.estados .cifra{margin-left:auto;color:var(--tinta2)}
+.lista{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:12px}
+.lista h2{padding:0 20px 8px;border-bottom:1px solid var(--linea)}
+#items{list-style:none;margin:0;padding:0 20px;overflow:auto;flex:1;min-height:0}
+#items li{padding:12px 0;border-bottom:1px solid var(--linea)}
+.it{display:grid;grid-template-columns:22px 1fr;gap:10px}
+.it b{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.it span{display:block;font-size:14px;color:var(--tinta2)}
+.it .nota{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.acc{display:flex;gap:10px;margin:9px 0 2px 32px}
+.acc .btn{min-height:38px}
+.vacio{color:var(--tinta2);padding:16px 0}
+.pie{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--linea)}
+
+/* Controles sobre el mapa */
+.bandeja{position:absolute;z-index:1000;background:var(--fondo);border-radius:999px;padding:6px;display:flex;gap:8px;box-shadow:0 2px 10px rgba(30,50,42,.3)}
+.bandeja .btn{min-height:38px}
+#bPanel{top:12px;left:12px} #bCapas{top:12px;right:12px}
+#bVista{top:76px;right:12px;flex-direction:column;border-radius:31px}
+
+/* Barra inferior */
+#barra{background:var(--fondo);border-top:1px solid var(--linea);display:grid;grid-template-columns:auto minmax(0,1fr);z-index:2;padding-bottom:env(safe-area-inset-bottom)}
+#zonaHerr{display:grid;padding:12px 20px;border-right:1px solid var(--linea)}
+#zonaHerr>*{grid-area:1/1}
+.oculto{visibility:hidden}
+#herr{display:grid;grid-template-columns:repeat(6,84px);gap:10px;align-items:center}
+#herr .btn{flex-direction:column;gap:3px;min-height:54px;padding:0 4px;font-size:13px;width:100%}
+#dibujo{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
+#guia{font-size:15px;line-height:1.25}
+#guia b{display:block;font-weight:600}
+#gps{display:grid;grid-template-columns:repeat(3,minmax(64px,auto)) 1fr 124px 176px;gap:4px 16px;align-items:center;padding:8px 20px}
+#gps dl{display:contents}
+#gps dl div{display:flex;flex-direction:column}
+#gps dt{font-size:13px;color:var(--tinta2);white-space:nowrap}
+#gps dd{margin:0;font-weight:600;font-size:18px;line-height:1.25;white-space:nowrap}
+#gpsMsg{font-size:14px;line-height:1.25;color:var(--tinta2);height:2.5em;overflow:hidden;display:flex;align-items:center}
+#gps .btn{width:100%;padding:0 8px}
+
+/* Mapa */
+.pin{background:none;border:0}
+.pin svg{width:34px;height:42px;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.leaflet-div-icon.leaflet-editing-icon{border:2px solid var(--fuerte);background:#fff;border-radius:50%}
+.yo{background:#2468b0;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.leaflet-tooltip{font:600 14px/1.3 var(--texto);color:var(--tinta);max-width:240px;white-space:normal;width:max-content}
+.leaflet-draw-tooltip{font:400 14px/1.4 var(--texto)}
+.leaflet-popup-content-wrapper{background:var(--fondo);border-radius:16px;color:var(--tinta)}
+.leaflet-popup-content{font:400 15px/1.35 var(--texto);margin:16px}
+.leaflet-popup-content p{margin:0 0 12px}
+.leaflet-popup-tip{background:var(--fondo)}
+.trazando{touch-action:none!important;cursor:crosshair}
+
+/* Ventanas */
+dialog{border:0;border-radius:22px;background:var(--fondo);color:var(--tinta);padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 18px 60px rgba(20,38,32,.4)}
+dialog::backdrop{background:rgba(24,38,33,.5)}
+dialog h2{font-size:21px}
+dialog p{margin:6px 0 0;color:var(--tinta2);font-size:15px}
+form .fila{margin-top:14px}
+form label.t{display:block;font-weight:600;font-size:15px;margin-bottom:5px}
+form legend{font-weight:600;font-size:15px}
+textarea.campo{resize:vertical;min-height:84px;display:block}
+.fin{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.fin .ancho{grid-column:1/-1}
+#aviso{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1100;background:var(--tinta);color:#fff;border-radius:16px;padding:10px 16px;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);font-size:15px;box-shadow:0 6px 22px rgba(0,0,0,.3)}
+#aviso .btn{box-shadow:none;min-height:34px}
+
+@container (max-width:1399px){
+  #barra{grid-template-columns:1fr}
+  #zonaHerr{border-right:0;border-bottom:1px solid var(--linea);padding:10px 12px}
+  #herr{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  #herr .btn{flex-direction:row;gap:8px;min-height:42px;font-size:15px}
+  #gps{padding:8px 12px}
+}
+@media (max-width:760px){
+  #panel{position:fixed;inset:0 auto 0 0;width:min(368px,90vw);box-shadow:4px 0 26px rgba(20,38,32,.3);padding-top:env(safe-area-inset-top)}
+  #app.cerrado #panel{margin-left:0;transform:translateX(-105%)}
+  #app:not(.cerrado) #velo{display:block;position:fixed;inset:0;background:rgba(24,38,33,.45);z-index:20}
+  #cerrarPanel{display:inline-flex}
+  #herr{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 10px} #herr .btn{gap:6px;min-height:40px;font-size:14px}
+  #dibujo{gap:8px} #dibujo .btn{padding:0 13px} #guia{font-size:14px}
+  #gps{grid-template-columns:repeat(6,1fr);gap:6px 10px}
+  #gps dl div{grid-column:span 2}
+  #gps dl div:nth-child(2){text-align:center} #gps dl div:nth-child(3){text-align:right}
+  #gpsMsg{grid-column:1/-1;height:1.3em;white-space:nowrap}
+  #gpsPrin{grid-column:span 3} #gpsFin{grid-column:span 3}
+  #bCapas .btn{padding:0 13px}
+}
+@media (max-height:640px){
+  #panel{overflow:auto} .lista{flex:none} #items{overflow:visible;flex:none}
+}
+@media (pointer:coarse){.leaflet-draw-tooltip{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-poligono" viewBox="0 0 24 24"><path d="M5 9l8-5 7 7-4 9H7z"/></symbol>
+  <symbol id="i-rectangulo" viewBox="0 0 24 24"><path d="M3 7h18v10H3z"/></symbol>
+  <symbol id="i-cuadrado" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+  <symbol id="i-rombo" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z"/></symbol>
+  <symbol id="i-ruta" viewBox="0 0 24 24"><path d="M4 20V11h8V4h8"/></symbol>
+  <symbol id="i-edificio" viewBox="0 0 24 24"><path d="M6 21V3h12v18M3 21h18M10 7h1M13.5 7h1M10 11h1M13.5 11h1M10.500 21v-5h3v5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-yo" viewBox="0 0 24 24"><path d="M20 4L4 11l7 2 2 7z"/></symbol>
+  <symbol id="i-centrar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+  <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+  <symbol id="i-borrar" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <aside id="panel" aria-label="Panel de prospección">
+    <div class="cab"><h1>Prospección de edificios</h1>
+      <button class="btn solo" id="cerrarPanel" type="button" aria-label="Cerrar panel"><svg class="ico"><use href="#i-cerrar"/></svg></button></div>
+    <dl class="conteo">
+      <div><dt>Sectores</dt><dd id="nSec">0</dd></div>
+      <div><dt>Edificios</dt><dd id="nEdi">0</dd></div>
+      <div><dt>Kilómetros</dt><dd id="nKm">0,00</dd></div>
+    </dl>
+    <div class="sec">
+      <form class="buscar" id="fBuscar" role="search">
+        <input class="campo" id="q" type="search" placeholder="Buscar dirección o edificio" aria-label="Buscar dirección o edificio" autocomplete="off" enterkeyhint="search">
+        <button class="btn solo" type="submit" aria-label="Buscar"><svg class="ico"><use href="#i-buscar"/></svg></button>
+        <div id="resultados" aria-live="polite" hidden></div>
+      </form>
+    </div>
+    <div class="sec"><fieldset class="estados" id="filtros"><legend><h2>Mostrar en el mapa</h2></legend></fieldset></div>
+    <section class="lista"><h2>Registros</h2><ul id="items"></ul></section>
+    <div class="pie">
+      <button class="btn" type="button" id="exportar">Exportar JSON</button>
+      <button class="btn" type="button" id="importar">Importar JSON</button>
+      <input type="file" id="archivo" accept=".json,application/json" hidden>
+    </div>
+  </aside>
+  <div id="velo"></div>
+
+  <main id="cuerpo">
+    <div id="marco">
+      <div id="mapa"></div>
+      <div class="bandeja" id="bPanel"><button class="btn solo" id="verPanel" type="button" aria-label="Mostrar u ocultar el panel" aria-controls="panel"><svg class="ico"><use href="#i-menu"/></svg></button></div>
+      <div class="bandeja" id="bCapas" role="group" aria-label="Capa del mapa">
+        <button class="btn" type="button" data-capa="mapa">Mapa</button>
+        <button class="btn" type="button" data-capa="satelite">Satélite</button>
+        <button class="btn" type="button" data-capa="limpio">Limpio</button>
+      </div>
+      <div class="bandeja" id="bVista">
+        <button class="btn solo" type="button" id="acercar" aria-label="Acercar"><svg class="ico"><use href="#i-mas"/></svg></button>
+        <button class="btn solo" type="button" id="alejar" aria-label="Alejar"><svg class="ico"><use href="#i-menos"/></svg></button>
+        <button class="btn solo" type="button" id="yo" aria-label="Ir a mi ubicación" title="Ir a mi ubicación"><svg class="ico"><use href="#i-yo"/></svg></button>
+      </div>
+      <div id="aviso" role="status" hidden><span></span><button class="btn" type="button" hidden>Deshacer</button></div>
+    </div>
+    <div id="barra">
+      <div id="zonaHerr">
+        <div id="herr" role="group" aria-label="Herramientas de dibujo">
+          <button class="btn" type="button" data-h="poligono"><svg class="ico"><use href="#i-poligono"/></svg>Polígono</button>
+          <button class="btn" type="button" data-h="rectangulo"><svg class="ico"><use href="#i-rectangulo"/></svg>Rectángulo</button>
+          <button class="btn" type="button" data-h="cuadrado"><svg class="ico"><use href="#i-cuadrado"/></svg>Cuadrado</button>
+          <button class="btn" type="button" data-h="rombo"><svg class="ico"><use href="#i-rombo"/></svg>Rombo</button>
+          <button class="btn" type="button" data-h="ruta"><svg class="ico"><use href="#i-ruta"/></svg>Calles</button>
+          <button class="btn" type="button" data-h="edificio"><svg class="ico"><use href="#i-edificio"/></svg>Edificio</button>
+        </div>
+        <div id="dibujo" class="oculto">
+          <div id="guia" aria-live="polite"><b></b><span></span></div>
+          <button class="btn" type="button" id="dDeshacer">Deshacer</button>
+          <button class="btn" type="button" id="dCancelar">Cancelar</button>
+          <button class="btn fuerte" type="button" id="dListo">Listo</button>
+        </div>
+      </div>
+      <section id="gps" aria-label="Grabador de recorrido GPS">
+        <dl>
+          <div><dt>Distancia</dt><dd class="cifra" id="gKm">0,00 km</dd></div>
+          <div><dt>Puntos</dt><dd class="cifra" id="gPts">0</dd></div>
+          <div><dt>Tiempo</dt><dd class="cifra" id="gT">0:00:00</dd></div>
+        </dl>
+        <div id="gpsMsg" role="status">Recorrido GPS sin iniciar</div>
+        <button class="btn fuerte" type="button" id="gpsPrin">Iniciar</button>
+        <button class="btn" type="button" id="gpsFin" disabled>Detener y guardar</button>
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog id="ficha" aria-labelledby="fTit">
+  <form id="fForm" novalidate>
+    <h2 id="fTit" tabindex="-1" style="outline:0"></h2><p id="fSub"></p>
+    <div class="fila"><label class="t" for="fNom">Nombre</label><input class="campo" id="fNom" maxlength="120" autocomplete="off"></div>
+    <div class="fila"><fieldset class="estados" id="fEst"><legend>Estado</legend></fieldset></div>
+    <div class="fila"><label class="t" for="fFec">Fecha</label><input class="campo" id="fFec" type="date"></div>
+    <div class="fila"><label class="t" for="fNot">Notas</label><textarea class="campo" id="fNot" maxlength="4000"></textarea></div>
+    <div class="fin">
+      <button class="btn ancho" type="button" id="fExtra"></button>
+      <button class="btn" type="button" id="fNo"></button>
+      <button class="btn fuerte" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dImp" aria-labelledby="iTit">
+  <h2 id="iTit">Importar registros</h2><p id="iTxt"></p>
+  <div class="fin">
+    <button class="btn fuerte ancho" type="button" id="iSumar">Agregar a los actuales</button>
+    <button class="btn" type="button" id="iReem">Reemplazar todo</button>
+    <button class="btn" type="button" id="iNo">Cancelar</button>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-draw@1.0.4/dist/leaflet.draw.js" integrity="sha384-JP5UPxIO2Tm2o79Fb0tGYMa44jkWar53aBoCbd8ah0+LcCDoohTIYr+zIXyfGIJN" crossorigin="anonymous"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+if(!window.L || !L.Draw){
+  $('mapa').innerHTML = '<p style="padding:90px 24px">No se pudo cargar el mapa. Revise su conexión a internet y vuelva a abrir la página.</p>';
+  return;
+}
+
+/* ---------- Configuración ---------- */
+const CENTRO = [-17.7833,-63.1821], ZOOM = 14;
+const K_DATOS='prospeccion.registros', K_VISTA='prospeccion.vista', K_GPS='prospeccion.recorridoEnCurso';
+const GPS_PRECISION_MAX = 40;   // metros: lecturas menos precisas no se graban
+const GPS_PASO_MIN = 5;         // metros mínimos entre dos puntos
+const ESTADOS = {
+  pendiente:  {t:'Pendiente', c:'#c03a32'},
+  seguimiento:{t:'En seguimiento / Cotizado', c:'#c77f00'},
+  cliente:    {t:'Cliente activo', c:'#1f8a4c'},
+  visitado:   {t:'Visitado', c:'#2468b0'}
+};
+const TIPOS = {sector:'Sector', ruta:'Ruta', edificio:'Edificio'};
+
+/* ---------- Utilidades ---------- */
+const movil = () => matchMedia('(max-width:760px)').matches;
+const nf = new Intl.NumberFormat('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+const km = m => nf.format(m/1000).replace('.',',');
+const dos = n => String(n).padStart(2,'0');
+const hoy = () => {const d=new Date();return d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate());};
+const fechaCorta = f => f ? f.split('-').reverse().join('/') : 'Sin fecha';
+const reloj = ms => {const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+dos(Math.floor(s/60)%60)+':'+dos(s%60);};
+const nuevoId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const largo = seg => {let t=0;for(let i=1;i<seg.length;i++)t+=L.latLng(seg[i-1]).distanceTo(seg[i]);return t;};
+const largoRuta = segs => segs.reduce((a,s)=>a+largo(s),0);
+const par = ll => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
+const leer = k => {try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
+function escribir(k,v){
+  try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k,JSON.stringify(v)); return true; }
+  catch(e){ avisar('No se pudo guardar en este navegador. Exporte un JSON para no perder datos.'); return false; }
+}
+function icono(n){
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg'), u=document.createElementNS('http://www.w3.org/2000/svg','use');
+  s.setAttribute('class','ico'); s.setAttribute('aria-hidden','true'); u.setAttribute('href','#i-'+n); s.append(u); return s;
+}
+let tAviso;
+function avisar(txt,deshacer){
+  const a=$('aviso'), b=a.querySelector('button');
+  a.querySelector('span').textContent=txt; b.hidden=!deshacer; a.hidden=false;
+  b.onclick=()=>{a.hidden=true; deshacer();};
+  clearTimeout(tAviso); tAviso=setTimeout(()=>{a.hidden=true;}, deshacer?9000:4500);
+}
+
+/* ---------- Validación de datos (almacenados o importados) ---------- */
+function limpiar(e){
+  if(!e || typeof e!=='object' || !Object.hasOwn(TIPOS,e.tipo)) return null;
+  const punto = p => Array.isArray(p) && p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0])<=90 && Math.abs(p[1])<=180 ? [p[0],p[1]] : null;
+  const linea = a => Array.isArray(a) ? a.map(punto).filter(Boolean) : [];
+  let coords;
+  if(e.tipo==='edificio'){ coords=punto(e.coords); if(!coords) return null; }
+  else if(e.tipo==='sector'){ coords=linea(e.coords); if(coords.length<3) return null; }
+  else { coords=(Array.isArray(e.coords)?e.coords:[]).map(linea).filter(s=>s.length>1); if(!coords.length) return null; }
+  const forma = ['poligono','rectangulo','cuadrado','rombo'].includes(e.forma) ? e.forma : 'poligono';
+  const r = {
+    id: typeof e.id==='string' && e.id ? e.id.slice(0,60) : nuevoId(), tipo:e.tipo,
+    nombre: String(e.nombre||'').slice(0,120) || TIPOS[e.tipo], notas:String(e.notas||'').slice(0,4000),
+    fecha: /^\d{4}-\d{2}-\d{2}$/.test(e.fecha) ? e.fecha : '',
+    estado: Object.hasOwn(ESTADOS,e.estado) ? e.estado : 'pendiente',
+    coords, creado: Number.isFinite(e.creado) ? e.creado : Date.now()
+  };
+  if(e.tipo==='sector') r.forma=forma;
+  if(e.tipo==='ruta'){ r.origen=e.origen==='gps'?'gps':'manual'; r.metros=Math.round(largoRuta(coords)); if(Number.isFinite(e.duracion)) r.duracion=e.duracion; }
+  return r;
+}
+const cargar = () => {const d=leer(K_DATOS); return Array.isArray(d) ? d.map(limpiar).filter(Boolean) : [];};
+
+/* ---------- Estado ---------- */
+let datos = cargar();
+const vista = Object.assign({capa:'mapa',filtros:Object.keys(ESTADOS)}, leer(K_VISTA)||{});
+if(!Array.isArray(vista.filtros)) vista.filtros=Object.keys(ESTADOS);
+const guardar = () => escribir(K_DATOS,datos);
+
+/* ---------- Mapa ---------- */
+const okCentro = Array.isArray(vista.centro) && vista.centro.every(Number.isFinite) && Number.isFinite(vista.zoom);
+const map = L.map('mapa',{zoomControl:false,maxZoom:20}).setView(okCentro?vista.centro:CENTRO, okCentro?vista.zoom:ZOOM);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+const osm='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', carto=osm+' &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// OpenStreetMap rechaza páginas abiertas como archivo local (no envían remitente).
+// En ese caso se usa un mapa de calles con los mismos datos de OpenStreetMap.
+const local = location.protocol!=='http:' && location.protocol!=='https:';
+const capas = {
+  mapa: local ? L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:carto})
+              : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:osm}),
+  satelite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imágenes &copy; Esri, Maxar, Earthstar Geographics'}),
+  limpio: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:carto})
+};
+function ponerCapa(n){
+  if(!Object.hasOwn(capas,n)) n='mapa';
+  Object.values(capas).forEach(c=>map.removeLayer(c)); capas[n].addTo(map); vista.capa=n;
+  document.querySelectorAll('[data-capa]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.capa===n));
+}
+const guardarVista = () => {const c=map.getCenter(); vista.centro=par(c); vista.zoom=map.getZoom(); escribir(K_VISTA,vista);};
+ponerCapa(vista.capa);
+document.querySelectorAll('[data-capa]').forEach(b=>b.onclick=()=>{ponerCapa(b.dataset.capa);guardarVista();});
+map.on('moveend',guardarVista);
+$('acercar').onclick=()=>map.zoomIn(); $('alejar').onclick=()=>map.zoomOut();
+new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('mapa'));
+
+/* ---------- Panel ---------- */
+const app=$('app');
+function panel(abrir){ app.classList.toggle('cerrado',!abrir); $('verPanel').setAttribute('aria-expanded',abrir); }
+panel(!movil());
+$('verPanel').onclick=()=>panel(app.classList.contains('cerrado'));
+$('cerrarPanel').onclick=$('velo').onclick=()=>panel(false);
+
+/* ---------- Dibujo de registros ---------- */
+const grupo=L.featureGroup().addTo(map); let porId={};
+const pin = c => L.divIcon({className:'pin',iconSize:[34,42],iconAnchor:[17,41],tooltipAnchor:[0,-36],
+  html:'<svg viewBox="0 0 34 42"><path d="M17 41C11 31 3 25 3 16a14 14 0 0128 0c0 9-8 15-14 25z" fill="'+c+'" stroke="#fff" stroke-width="2"/><path d="M12 23V9h10v14M10 23h14M15 13h.5M19 13h.5M15 17h.5M19 17h.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>'});
+function capaDe(e){
+  const c=ESTADOS[e.estado].c;
+  if(e.tipo==='edificio') return L.marker(e.coords,{icon:pin(c),title:'',alt:e.nombre});
+  if(e.tipo==='sector') return L.polygon(e.coords,{color:c,weight:3,fillColor:c,fillOpacity:.24});
+  return L.polyline(e.coords.length===1?e.coords[0]:e.coords,{color:c,weight:5,opacity:.9});
+}
+const visible = e => vista.filtros.includes(e.estado);
+function pintar(){
+  grupo.clearLayers(); porId={};
+  datos.filter(visible).forEach(e=>{
+    const l=capaDe(e), n=document.createElement('span'); n.textContent=e.nombre;
+    l.bindTooltip(n,{sticky:e.tipo!=='edificio',direction:e.tipo==='edificio'?'top':'auto'});
+    l.on('click',()=>{ if(!modo&&!ficha) abrirFicha(e); });
+    porId[e.id]=l.addTo(grupo);
+  });
+  // Los sectores quedan debajo para no tapar rutas
+  datos.forEach(e=>{ if(e.tipo==='sector'&&porId[e.id]) porId[e.id].bringToBack(); });
+  const v=datos.filter(visible);
+  $('nSec').textContent=v.filter(e=>e.tipo==='sector').length;
+  $('nEdi').textContent=v.filter(e=>e.tipo==='edificio').length;
+  $('nKm').textContent=km(v.reduce((a,e)=>a+(e.metros||0),0));
+  Object.keys(ESTADOS).forEach(k=>{$('cuenta-'+k).textContent=datos.filter(e=>e.estado===k).length;});
+  listar(v);
+}
+function boton(ic,txt,nombre,fn){
+  const b=document.createElement('button'); b.type='button'; b.className='btn solo'; b.title=txt;
+  b.setAttribute('aria-label',txt+' '+nombre); b.append(icono(ic)); b.onclick=fn; return b;
+}
+function listar(v){
+  const ul=$('items'); ul.replaceChildren();
+  if(!v.length){
+    const li=document.createElement('li'); li.className='vacio'; li.style.border=0;
+    li.textContent=datos.length?'Ningún registro coincide con los estados marcados.':'Todavía no hay registros. Use las herramientas bajo el mapa para marcar un sector, una calle o un edificio.';
+    ul.append(li); return;
+  }
+  v.slice().sort((a,b)=>b.creado-a.creado).forEach(e=>{
+    const li=document.createElement('li'), it=document.createElement('div'), tx=document.createElement('div');
+    it.className='it';
+    const ic=icono(e.tipo==='sector'?e.forma:e.tipo); ic.style.color=ESTADOS[e.estado].c;
+    const b=document.createElement('b'); b.textContent=e.nombre;
+    const s=document.createElement('span'); s.textContent=ESTADOS[e.estado].t;
+    const f=document.createElement('span'); f.textContent=fechaCorta(e.fecha)+(e.tipo==='ruta'?', '+km(e.metros)+' km'+(e.origen==='gps'?' por GPS':''):'');
+    tx.append(b,s,f);
+    if(e.notas){const n=document.createElement('span'); n.className='nota'; n.textContent=e.notas; tx.append(n);}
+    it.append(ic,tx);
+    const a=document.createElement('div'); a.className='acc';
+    a.append(boton('centrar','Centrar',e.nombre,()=>centrar(e)), boton('editar','Editar',e.nombre,()=>{terminarModo(); abrirFicha(e);}), boton('borrar','Borrar',e.nombre,()=>borrar(e)));
+    li.append(it,a); ul.append(li);
+  });
+}
+function centrar(e){
+  if(movil()) panel(false);
+  siguiendo=false;
+  if(e.tipo==='edificio') map.setView(e.coords,Math.max(map.getZoom(),17));
+  else map.fitBounds(L.latLngBounds(e.coords.flat(e.tipo==='ruta'?1:0)),{padding:[50,50],maxZoom:18});
+}
+function borrar(e){
+  terminarModo();
+  datos=datos.filter(x=>x.id!==e.id); guardar(); pintar();
+  avisar('Se borró «'+e.nombre+'»',()=>{ if(!datos.some(x=>x.id===e.id)) datos.push(e); guardar(); pintar(); });
+}
+
+/* ---------- Estados: filtros y opciones de la ficha ---------- */
+Object.entries(ESTADOS).forEach(([k,s])=>{
+  const crear=(tipo,nombre)=>{
+    const l=document.createElement('label'), i=document.createElement('input'), t=document.createElement('span');
+    i.type=tipo; i.name=nombre; i.value=k; i.style.setProperty('--c',s.c); t.textContent=s.t; l.append(i,t); return [l,i];
+  };
+  const [l,i]=crear('checkbox','filtro'); i.checked=vista.filtros.includes(k);
+  const n=document.createElement('span'); n.className='cifra'; n.id='cuenta-'+k; l.append(n);
+  i.onchange=()=>{terminarModo(); vista.filtros=[...document.querySelectorAll('[name=filtro]:checked')].map(x=>x.value); guardarVista(); pintar();};
+  $('filtros').append(l); $('fEst').append(crear('radio','estado')[0]);
+});
+
+/* ---------- Ficha para guardar y editar ---------- */
+// op: {nuevo, alGuardar, alCancelar, cancelar, extra:{t,fn}}
+let ficha=null;
+function abrirFicha(e,op){
+  op=op||{}; ficha={e,op};
+  $('fTit').textContent=(op.nuevo?'Guardar ':'Editar ')+TIPOS[e.tipo].toLowerCase();
+  $('fSub').textContent=e.tipo==='ruta'?km(e.metros)+' km'+(e.duracion?', '+reloj(e.duracion):''):''; $('fSub').hidden=e.tipo!=='ruta';
+  $('fNom').value=e.nombre; $('fNom').placeholder=e.tipo==='edificio'?'Ej.: Condominio Las Palmas':'Ej.: Equipetrol Norte';
+  $('fFec').value=e.fecha; $('fNot').value=e.notas;
+  document.querySelector('#fEst [value='+e.estado+']').checked=true;
+  $('fNo').textContent=op.cancelar||'Cancelar';
+  let ex=op.extra;
+  if(!ex && !op.nuevo && e.origen!=='gps') ex={t:e.tipo==='edificio'?'Mover en el mapa':'Modificar trazado en el mapa',fn:()=>{aplicarFicha(); cerrarFicha(); editarTrazo(e.id);}};
+  $('fExtra').hidden=!ex; if(ex){$('fExtra').textContent=ex.t; $('fExtra').onclick=ex.fn;}
+  $('ficha').showModal();
+  $(movil()?'fTit':'fNom').focus();
+}
+function aplicarFicha(){
+  const {e,op}=ficha, r=Object.assign({},e,{
+    nombre:$('fNom').value.trim()||TIPOS[e.tipo]+' '+fechaCorta($('fFec').value||hoy()), notas:$('fNot').value.trim(),
+    fecha:$('fFec').value, estado:document.querySelector('#fEst input:checked').value });
+  const i=datos.findIndex(x=>x.id===r.id); if(i<0) datos.push(r); else datos[i]=r;
+  if(!visible(r)){ vista.filtros.push(r.estado); document.querySelector('[name=filtro][value='+r.estado+']').checked=true; guardarVista(); }
+  const ok=guardar(); pintar(); if(op.alGuardar) op.alGuardar(ok); return ok;
+}
+function cerrarFicha(){ ficha=null; $('ficha').close(); }
+function cancelarFicha(){ const f=ficha; cerrarFicha(); if(f&&f.op.alCancelar) f.op.alCancelar(); }
+$('fForm').onsubmit=ev=>{ev.preventDefault(); const ok=aplicarFicha(); cerrarFicha(); if(ok) avisar('Guardado');};
+$('fNo').onclick=cancelarFicha;
+$('ficha').oncancel=ev=>{ev.preventDefault(); cancelarFicha();};
+
+/* ---------- Herramientas de dibujo (Leaflet.draw) ---------- */
+L.Polyline._flat=L.LineUtil.isFlat; // Leaflet.draw usa el nombre antiguo
+const T=L.drawLocal.draw.handlers;
+T.polyline.tooltip={start:'Haga clic donde empieza la calle',cont:'Haga clic en cada esquina',end:'Haga clic en el último punto para terminar'};
+T.polygon.tooltip={start:'Haga clic para empezar el sector',cont:'Haga clic en cada vértice',end:'Haga clic en el primer punto para cerrar'};
+T.marker.tooltip.start='Haga clic sobre el edificio';
+L.drawLocal.edit.handlers.edit.tooltip={text:'',subtext:''};
+
+// En pantalla táctil un toque agrega un punto y arrastrar mueve el mapa.
+const tactil = Base => Base.extend({
+  addHooks(){
+    Base.prototype.addHooks.call(this); if(!this._map) return;
+    const c=this._cont=this._map.getContainer(), dedos=new Map();
+    this._pd=e=>{ if(e.pointerType==='mouse') return; this._ult=Date.now();
+      dedos.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(dedos.size>1) dedos.forEach(d=>{d.no=true;}); };
+    this._pu=e=>{ if(e.pointerType==='mouse') return; this._ult=Date.now();
+      const d=dedos.get(e.pointerId); dedos.delete(e.pointerId);
+      if(!d||d.no||e.type==='pointercancel'||Math.hypot(e.clientX-d.x,e.clientY-d.y)>12) return;
+      if(e.target.closest&&e.target.closest('.leaflet-editing-icon')) return; // cierra la figura
+      this._agrego=Date.now(); this.addVertex(this._map.mouseEventToLatLng(e)); };
+    // El clic que el navegador simula tras el toque no debe terminar la línea
+    this._pc=e=>{ if(Date.now()-(this._agrego||0)<500){ this._agrego=0; e.stopPropagation(); } };
+    c.addEventListener('pointerdown',this._pd,true); c.addEventListener('pointerup',this._pu,true); c.addEventListener('pointercancel',this._pu,true); c.addEventListener('click',this._pc,true);
+  },
+  removeHooks(){
+    const c=this._cont; if(c){c.removeEventListener('pointerdown',this._pd,true);c.removeEventListener('pointerup',this._pu,true);c.removeEventListener('pointercancel',this._pu,true);c.removeEventListener('click',this._pc,true);}
+    Base.prototype.removeHooks.call(this);
+  },
+  _reciente(){return Date.now()-(this._ult||0)<900;},
+  _onTouch(){},
+  _onMouseDown(e){ if(!this._reciente()) Base.prototype._onMouseDown.call(this,e); },
+  _onMouseUp(e){ if(!this._reciente()) Base.prototype._onMouseUp.call(this,e); }
+});
+const Calles=tactil(L.Draw.Polyline), Poligono=tactil(L.Draw.Polygon);
+
+// Rectángulo, cuadrado y rombo: se trazan arrastrando, con mouse o con el dedo.
+const Arrastre=L.Draw.Feature.extend({
+  initialize(m,o){ this.type='rectangle'; L.Draw.Feature.prototype.initialize.call(this,m,o); },
+  addHooks(){
+    L.Draw.Feature.prototype.addHooks.call(this);
+    const m=this._map, c=this._c=m.getContainer(); c.classList.add('trazando'); this._arr=m.dragging.enabled(); m.dragging.disable();
+    this._tooltip.updateContent({text:'Arrastre de una esquina a la otra'});
+    this._ev={pointerdown:e=>{ if(this._id!=null||e.button>0||!e.isPrimary) return; e.preventDefault(); this._id=e.pointerId; this._a=m.mouseEventToContainerPoint(e); try{c.setPointerCapture(e.pointerId);}catch(x){} },
+      pointermove:e=>{ this._tooltip.updatePosition(m.mouseEventToLatLng(e)); if(e.pointerId===this._id) this._trazar(m.mouseEventToContainerPoint(e)); },
+      pointerup:e=>{ if(e.pointerId!==this._id) return; const b=m.mouseEventToContainerPoint(e); this._id=null;
+        if(b.distanceTo(this._a)<14){ this._quitar(); return; }
+        this._trazar(b); const l=L.polygon(this._f.getLatLngs());
+        // Se espera a que termine el toque antes de abrir la ficha
+        setTimeout(()=>{ if(!this.enabled()) return; this._fireCreatedEvent(l); this.disable(); },60); },
+      pointercancel:()=>{this._id=null; this._quitar();},
+      touchmove:e=>{ if(e.cancelable) e.preventDefault(); }}; // evita que el navegador lo tome como desplazamiento
+    for(const k in this._ev) c.addEventListener(k,this._ev[k],{capture:true,passive:false});
+  },
+  removeHooks(){
+    L.Draw.Feature.prototype.removeHooks.call(this);
+    for(const k in this._ev) this._c.removeEventListener(k,this._ev[k],true);
+    this._c.classList.remove('trazando'); if(this._arr) this._map.dragging.enable(); this._id=null; this._quitar();
+  },
+  _quitar(){ if(this._f){this._map.removeLayer(this._f); this._f=null;} },
+  _trazar(b){
+    const a=this._a; let dx=b.x-a.x, dy=b.y-a.y;
+    if(this.options.forma==='cuadrado'){const l=Math.max(Math.abs(dx),Math.abs(dy)); dx=dx<0?-l:l; dy=dy<0?-l:l;}
+    const p=this.options.forma==='rombo' ? [[dx/2,0],[dx,dy/2],[dx/2,dy],[0,dy/2]] : [[0,0],[dx,0],[dx,dy],[0,dy]];
+    const g=p.map(q=>this._map.containerPointToLatLng([a.x+q[0],a.y+q[1]]));
+    if(this._f) this._f.setLatLngs(g); else this._f=L.polygon(g,estilo).addTo(this._map);
+  }
+});
+
+const estilo={color:'#21433a',weight:4,opacity:.9,fillOpacity:.18};
+const GUIAS={
+  poligono:['Sector','Marque los vértices'], rectangulo:['Rectángulo','Arrastre en el mapa'], cuadrado:['Cuadrado','Arrastre en el mapa'],
+  rombo:['Rombo','Arrastre en el mapa'], ruta:['Calles','Marque cada esquina'], edificio:['Edificio','Toque su ubicación']
+};
+let modo=null; // {h,herr} al dibujar, {editar,capa} al modificar un trazo
+const PUNTOS=['poligono','ruta'];
+function interfazModo(){
+  const d=!!modo; $('herr').classList.toggle('oculto',d); $('dibujo').classList.toggle('oculto',!d);
+  if(d) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  if(!d) return;
+  const pts=PUNTOS.includes(modo.h);
+  $('dDeshacer').disabled=true; $('dListo').disabled=!modo.editar;
+  $('dDeshacer').style.visibility=pts?'':'hidden'; $('dListo').style.visibility=pts||modo.editar?'':'hidden';
+}
+const guia=(a,b)=>{$('guia').children[0].textContent=a; $('guia').children[1].textContent=b;};
+function empezar(h){
+  terminarModo(); if(movil()) panel(false); map.closePopup(); siguiendo=false;
+  const op={shapeOptions:estilo,showArea:false,metric:true,feet:false,maxGuideLineLength:2000};
+  const herr= h==='poligono'?new Poligono(map,op): h==='ruta'?new Calles(map,op): h==='edificio'?new L.Draw.Marker(map,{icon:pin(ESTADOS.pendiente.c)}): new Arrastre(map,{forma:h});
+  modo={h,herr}; interfazModo(); guia(...GUIAS[h]); herr.enable();
+}
+function terminarModo(){
+  if(!modo) return; const m=modo; modo=null;
+  if(m.editar){ soltar(m); interfazModo(); pintar(); } else { if(m.herr.enabled()) m.herr.disable(); interfazModo(); }
+}
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>empezar(b.dataset.h));
+map.on('draw:drawstop',()=>{ if(modo&&modo.herr){modo=null; interfazModo();} });
+map.on('draw:drawvertex',()=>{
+  if(!modo||!modo.herr) return; const p=modo.herr._markers||[], min=modo.h==='ruta'?2:3;
+  $('dDeshacer').disabled=p.length<2; $('dListo').disabled=p.length<min;
+  guia(GUIAS[modo.h][0], modo.h==='ruta'?km(largo(p.map(x=>x.getLatLng())))+' km':p.length+(p.length===1?' vértice':' vértices'));
+});
+$('dDeshacer').onclick=()=>{ if(modo&&modo.herr) modo.herr.deleteLastVertex(); };
+$('dCancelar').onclick=terminarModo;
+$('dListo').onclick=()=>{
+  if(!modo) return;
+  if(modo.herr){ modo.herr.completeShape(); return; }
+  const m=modo, e=datos.find(x=>x.id===m.editar), l=m.capa;
+  if(e){
+    if(e.tipo==='edificio') e.coords=par(l.getLatLng());
+    else if(e.tipo==='sector') { e.coords=l.getLatLngs()[0].map(par); }
+    else { e.coords=[l.getLatLngs().map(par)]; e.metros=Math.round(largoRuta(e.coords)); }
+    guardar();
+  }
+  terminarModo(); avisar('Cambios guardados');
+};
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&modo&&modo.editar) terminarModo(); });
+
+const base=(tipo,coords,mas)=>Object.assign({id:nuevoId(),tipo,nombre:'',notas:'',fecha:hoy(),estado:'pendiente',coords,creado:Date.now()},mas);
+map.on('draw:created',ev=>{
+  const h=modo.h, l=ev.layer; let e;
+  if(h==='edificio') e=base('edificio',par(l.getLatLng()));
+  else if(h==='ruta'){ const c=[l.getLatLngs().map(par)]; e=base('ruta',c,{origen:'manual',metros:Math.round(largoRuta(c)),estado:'visitado'}); }
+  else e=base('sector',l.getLatLngs()[0].map(par),{forma:h});
+  if(h==='edificio') l.setIcon(pin(ESTADOS.pendiente.c)); else l.setStyle(estilo);
+  registrarNuevo(e,l);
+});
+function registrarNuevo(e,previa){
+  if(previa) previa.addTo(map); const q=()=>{ if(previa) map.removeLayer(previa); };
+  abrirFicha(e,{nuevo:true,cancelar:'Descartar',alGuardar:q,alCancelar:q});
+}
+function editarTrazo(id){
+  const e=datos.find(x=>x.id===id), l=porId[id]; if(!e||!l) return;
+  centrar(e); l.closeTooltip(); l.getTooltip().setOpacity(0);
+  modo={editar:id,capa:l}; interfazModo();
+  if(e.tipo==='edificio'){ l.dragging.enable(); guia('Mover edificio','Arrastre el marcador'); }
+  else { l.editing.enable(); guia('Modificar','Arrastre los puntos'); }
+}
+function soltar(m){ if(m.capa.editing&&m.capa.editing.enabled&&m.capa.editing.enabled()) m.capa.editing.disable(); if(m.capa.dragging) m.capa.dragging.disable(); }
+
+/* ---------- Buscador (Nominatim) ---------- */
+const res=$('resultados'); let marcaBusq=null, pedido=0;
+const cerrarRes=()=>{res.hidden=true;};
+function msgRes(t){const p=document.createElement('p');p.textContent=t;res.replaceChildren(p);res.hidden=false;}
+$('fBuscar').onsubmit=async ev=>{
+  ev.preventDefault(); const q=$('q').value.trim(); if(!q) return;
+  const n=++pedido; msgRes('Buscando...');
+  const c=map.getCenter(), u='https://nominatim.openstreetmap.org/search?'+new URLSearchParams({format:'jsonv2',q,limit:6,countrycodes:'bo','accept-language':'es',viewbox:[c.lng-.25,c.lat+.25,c.lng+.25,c.lat-.25].join(',')});
+  try{
+    const r=await fetch(u); if(!r.ok) throw 0; const d=await r.json(); if(n!==pedido) return;
+    if(!d.length) return msgRes('Sin resultados. Pruebe con la calle, el barrio o el nombre del edificio.');
+    res.replaceChildren(...d.map(x=>{const b=document.createElement('button'); b.type='button'; b.textContent=x.display_name; b.onclick=()=>irA(x); return b;})); res.hidden=false;
+  }catch(e){ if(n===pedido) msgRes('No se pudo buscar. Revise su conexión e intente de nuevo.'); }
+};
+$('q').oninput=()=>{ if(!$('q').value){pedido++; cerrarRes();} };
+document.addEventListener('pointerdown',e=>{ if(!$('fBuscar').contains(e.target)) cerrarRes(); });
+$('fBuscar').onkeydown=e=>{ if(e.key==='Escape') cerrarRes(); };
+function irA(x){
+  const p=[+x.lat,+x.lon], nombre=x.name||x.display_name.split(',')[0];
+  terminarModo(); cerrarRes(); siguiendo=false; if(movil()) panel(false);
+  if(marcaBusq) map.removeLayer(marcaBusq);
+  const d=document.createElement('div'), t=document.createElement('p'), b=document.createElement('button');
+  t.textContent=x.display_name; b.type='button'; b.className='btn'; b.textContent='Registrar edificio aquí';
+  b.onclick=()=>{ map.removeLayer(marcaBusq); marcaBusq=null; const e=base('edificio',p); e.nombre=nombre.slice(0,120); registrarNuevo(e,L.marker(p,{icon:pin(ESTADOS.pendiente.c)})); };
+  d.append(t,b); map.setView(p,17,{animate:false});
+  marcaBusq=L.marker(p,{icon:pin('#4d5d57'),alt:'Resultado de la búsqueda'}).addTo(map).bindPopup(d,{offset:[0,-32],maxWidth:260}).openPopup();
+  marcaBusq.on('popupclose',()=>{ if(marcaBusq){map.removeLayer(marcaBusq); marcaBusq=null;} });
+}
+
+/* ---------- Ubicación y grabador GPS ---------- */
+let siguiendo=false, mio=null, circulo=null, vigia=null, bloqueo=null, tic=null;
+const lineaGps=L.polyline([],{color:'#7a1fa2',weight:6,opacity:.9,interactive:false}).addTo(map);
+const vacio=()=>({estado:'libre',segs:[],metros:0,previo:0,desde:0,ultT:0});
+let rec=vacio();
+const puntos=()=>rec.segs.reduce((a,s)=>a+s.length,0);
+const tiempo=()=>rec.previo+(rec.estado==='grabando'?Date.now()-rec.desde:0);
+const msgGps=t=>{ if($('gpsMsg').textContent!==t) $('gpsMsg').textContent=t; };
+function mostrarYo(pos){
+  const p=[pos.coords.latitude,pos.coords.longitude];
+  if(!mio){ circulo=L.circle(p,{radius:pos.coords.accuracy,weight:1,color:'#2468b0',fillOpacity:.1,interactive:false}).addTo(map);
+    mio=L.marker(p,{icon:L.divIcon({className:'yo',iconSize:[18,18]}),interactive:false,zIndexOffset:900,keyboard:false}).addTo(map); }
+  mio.setLatLng(p); circulo.setLatLng(p).setRadius(Math.min(pos.coords.accuracy,2000));
+}
+function errorGps(e){
+  return e.code===1?'Ubicación bloqueada. Permita el acceso a la ubicación en el navegador.':e.code===3?'El GPS tarda en responder. Salga a un lugar abierto.':'No hay señal de ubicación en este momento.';
+}
+const sinGps=()=>{ if(navigator.geolocation&&window.isSecureContext) return false; avisar('El navegador solo da la ubicación si el portal se abre desde una dirección https.'); return true; };
+$('yo').onclick=()=>{
+  if(sinGps()) return; siguiendo=rec.estado==='grabando';
+  if(siguiendo&&mio) return void map.setView(mio.getLatLng(),Math.max(map.getZoom(),17));
+  navigator.geolocation.getCurrentPosition(p=>{mostrarYo(p); map.setView([p.coords.latitude,p.coords.longitude],Math.max(map.getZoom(),17));},e=>avisar(errorGps(e)),{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+};
+map.on('dragstart',()=>{siguiendo=false;});
+
+function pintarGps(){
+  $('gKm').textContent=km(rec.metros)+' km'; $('gPts').textContent=puntos(); $('gT').textContent=reloj(tiempo());
+  $('gpsPrin').textContent={libre:'Iniciar',grabando:'Pausar',pausa:'Reanudar'}[rec.estado];
+  $('gpsFin').disabled=rec.estado==='libre';
+}
+const respaldar=()=>escribir(K_GPS,rec.estado==='libre'?null:{segs:rec.segs,metros:rec.metros,previo:tiempo()});
+function alMoverse(pos){
+  if(rec.estado!=='grabando') return; mostrarYo(pos);
+  const p=[+pos.coords.latitude.toFixed(6),+pos.coords.longitude.toFixed(6)], pr=Math.round(pos.coords.accuracy);
+  if(siguiendo&&!modo) map.panTo(p);
+  if(pr>GPS_PRECISION_MAX) return msgGps('Señal débil (±'+pr+' m), sin registrar');
+  msgGps('Grabando, precisión ±'+pr+' m');
+  const s=rec.segs[rec.segs.length-1], a=s[s.length-1];
+  if(a){
+    const d=L.latLng(a).distanceTo(p), dt=Math.max(.5,(pos.timestamp-rec.ultT)/1000);
+    if(d<GPS_PASO_MIN||d/dt>55) return; // quieto, o salto imposible de la señal
+    rec.metros+=d;
+  }
+  s.push(p); rec.ultT=pos.timestamp; lineaGps.setLatLngs(rec.segs); pintarGps(); respaldar();
+}
+async function pantalla(){ try{ if(rec.estado==='grabando'&&!document.hidden&&navigator.wakeLock) bloqueo=await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pantalla(); else if(rec.estado!=='libre') respaldar(); });
+function grabar(){
+  if(sinGps()) return;
+  rec.estado='grabando'; rec.desde=Date.now(); rec.segs.push([]); siguiendo=true; msgGps('Buscando señal GPS...');
+  vigia=navigator.geolocation.watchPosition(alMoverse,e=>{ msgGps(errorGps(e)); if(e.code===1){ avisar(errorGps(e)); pausar(); msgGps('Ubicación bloqueada'); if(!puntos()) limpiarGps('Ubicación bloqueada'); } },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  if(mio) map.setView(mio.getLatLng(),Math.max(map.getZoom(),16));
+  clearInterval(tic); tic=setInterval(pintarGps,1000); pantalla(); pintarGps();
+}
+function pausar(){
+  if(rec.estado!=='grabando') return;
+  rec.previo=tiempo(); rec.estado='pausa'; navigator.geolocation.clearWatch(vigia); clearInterval(tic);
+  if(bloqueo){bloqueo.release().catch(()=>{}); bloqueo=null;}
+  rec.segs=rec.segs.filter(s=>s.length); msgGps('Recorrido en pausa'); pintarGps(); respaldar();
+}
+function limpiarGps(t){ rec=vacio(); lineaGps.setLatLngs([]); escribir(K_GPS,null); msgGps(t||'Recorrido GPS sin iniciar'); pintarGps(); }
+$('gpsPrin').onclick=()=>rec.estado==='grabando'?pausar():grabar();
+$('gpsFin').onclick=()=>{
+  terminarModo(); pausar();
+  const segs=rec.segs.filter(s=>s.length>1);
+  if(!segs.length){ limpiarGps(); avisar('El recorrido no tenía puntos suficientes para guardarse.'); return; }
+  const e=base('ruta',segs,{origen:'gps',metros:Math.round(rec.metros),duracion:rec.previo,estado:'visitado'});
+  abrirFicha(e,{nuevo:true,cancelar:'Seguir después',alGuardar:ok=>{ if(ok) limpiarGps(); },
+    extra:{t:'Descartar recorrido',fn:()=>{ const r=rec; cerrarFicha(); limpiarGps();
+      avisar('Recorrido descartado',()=>{ if(rec.estado!=='libre') return; rec=r; lineaGps.setLatLngs(rec.segs); msgGps('Recorrido en pausa'); pintarGps(); respaldar(); }); }}});
+};
+(function recuperar(){
+  const g=leer(K_GPS); if(!g||!Array.isArray(g.segs)) return;
+  const segs=g.segs.filter(s=>Array.isArray(s)&&s.length&&s.every(p=>Array.isArray(p)&&p.every(Number.isFinite))); if(!segs.length) return escribir(K_GPS,null);
+  rec=Object.assign(vacio(),{estado:'pausa',segs,metros:largoRuta(segs),previo:+g.previo||0});
+  lineaGps.setLatLngs(segs); msgGps('Recorrido recuperado, en pausa');
+})();
+
+/* ---------- Exportar e importar ---------- */
+$('exportar').onclick=()=>{
+  if(!datos.length) return avisar('Todavía no hay registros para exportar.');
+  const b=new Blob([JSON.stringify({aplicacion:'prospeccion-edificios',version:1,exportado:new Date().toISOString(),registros:datos},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='prospeccion-'+hoy()+'.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+let entrantes=[];
+$('importar').onclick=()=>$('archivo').click();
+$('archivo').onchange=async ev=>{
+  const f=ev.target.files[0]; ev.target.value=''; if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(e){ return avisar('El archivo no es un JSON válido.'); }
+  const l=Array.isArray(d)?d:d&&d.registros; if(!Array.isArray(l)) return avisar('El archivo no contiene registros de este portal.');
+  const m=new Map(); l.map(limpiar).filter(Boolean).forEach(e=>m.set(e.id,e)); entrantes=[...m.values()];
+  if(!entrantes.length) return avisar('El archivo no contiene registros de este portal.');
+  const mal=l.length-entrantes.length;
+  $('iTxt').textContent='El archivo trae '+entrantes.length+(entrantes.length===1?' registro':' registros')+(mal?' ('+mal+' no se pudieron leer)':'')+' y aquí hay '+datos.length+'. Al agregar, los que ya existen se actualizan con la versión del archivo.';
+  $('dImp').showModal();
+};
+function importar(reemplazar){
+  terminarModo(); const antes=datos, ids=new Set(entrantes.map(e=>e.id));
+  datos=(reemplazar?[]:datos.filter(e=>!ids.has(e.id))).concat(entrantes);
+  $('dImp').close(); guardar(); pintar();
+  const pts=[]; entrantes.forEach(e=>pts.push(...(e.tipo==='edificio'?[e.coords]:e.tipo==='ruta'?e.coords.flat():e.coords)));
+  siguiendo=false; map.fitBounds(L.latLngBounds(pts),{padding:[50,50],maxZoom:17}); if(movil()) panel(false);
+  avisar('Registros importados: '+entrantes.length,()=>{datos=antes; guardar(); pintar();});
+}
+$('iSumar').onclick=()=>importar(false); $('iReem').onclick=()=>importar(true); $('iNo').onclick=()=>$('dImp').close();
+
+// Si el portal está abierto en dos pestañas, ambas muestran lo mismo
+addEventListener('storage',e=>{ if(e.key===K_DATOS&&!modo){ datos=cargar(); pintar(); } });
+
+pintar(); pintarGps();
+})();
+</script>
+</body>
+</html>
