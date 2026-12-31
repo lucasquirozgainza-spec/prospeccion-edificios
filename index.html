@@ -435,63 +435,6 @@ new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('mapa'));
 
 /* ---------- Mapa sin internet ---------- */
 const script=(src,integrity)=>new Promise((ok,no)=>{const e=document.createElement('script'); Object.assign(e,{src,integrity,crossOrigin:'anonymous',onload:ok,onerror:no}); document.head.append(e);});
-// Estilo detallado del mapa descargado. gris=true es la versión Limpio, sin negocios.
-function estiloLocal(gris){
-  const P=protomapsL, es=(...k)=>(z,f)=>k.includes(f.props.kind), n=x=>f=>typeof f.props[x]==='number'?f.props[x]:99;
-  const C=gris
-    ?{fondo:'#f7f7f6',verde:'#ececea',bosque:'#e6e6e3',cancha:'#e9e9e6',resid:'#f7f7f6',comer:'#f3f3f2',indus:'#f0f0ef',salud:'#f3f3f2',agua:'#dbe0e3',edif:'#e6e6e4',edifB:'#d3d3d0',calle:'#ffffff',calleB:'#cfcfcc',ter:'#ffffff',terB:'#c2c2be',sec:'#ffffff',secB:'#b4b4b0',pri:'#ececea',priB:'#a2a29e',tro:'#e2e2df',troB:'#94948f',senda:'#bdbdb9',riel:'#a9a9a5',texto:'#3f4442',barrio:'#5a615e',num:'#7a807d'}
-    :{fondo:'#f2efe9',verde:'#cdebb0',bosque:'#add19e',cancha:'#aae0cb',resid:'#ebe7e1',comer:'#f2dad9',indus:'#ebdbe8',salud:'#f5f0d2',agua:'#aad3df',edif:'#d9d0c9',edifB:'#bfae9f',calle:'#ffffff',calleB:'#c4beb5',ter:'#ffffff',terB:'#a8a199',sec:'#f7fabf',secB:'#a9a83a',pri:'#fcd6a4',priB:'#a06b00',tro:'#f9b29c',troB:'#c84e2f',senda:'#e07a6a',riel:'#8a8a8a',texto:'#2b2b2b',barrio:'#5c5347',num:'#6b625a'};
-  const zona=(color,...k)=>({dataLayer:'landuse',symbolizer:new P.PolygonSymbolizer({fill:color}),filter:es(...k)});
-  const via=(color,puntos,filter,minzoom)=>({dataLayer:'roads',minzoom,symbolizer:new P.LineSymbolizer({color,width:z=>P.exp(1.6,puntos)(z),lineCap:'round',lineJoin:'round'}),filter});
-  const det=(...k)=>(z,f)=>k.some(x=>f.props.kind_detail===x||f.props.kind_detail===x+'_link');
-  const menor=(z,f)=>(f.props.kind==='minor_road'&&f.props.kind_detail!=='service')||f.props.kind_detail==='living_street';
-  // [filtro, relleno, borde, anchos]
-  const vias=[
-    [(z,f)=>f.props.kind_detail==='service',C.calle,C.calleB,[[14,.4],[16,2],[18,6],[20,14]],14],
-    [menor,C.calle,C.calleB,[[12,.4],[14,1.6],[16,5],[18,14],[20,34]],12],
-    [det('tertiary'),C.ter,C.terB,[[11,.6],[14,3],[16,8],[18,18],[20,40]],11],
-    [det('secondary'),C.sec,C.secB,[[9,.6],[12,2],[14,4.5],[16,10],[18,21],[20,44]],9],
-    [det('primary'),C.pri,C.priB,[[7,.6],[12,2.6],[14,5.5],[16,11],[18,23],[20,46]],7],
-    [det('trunk','motorway'),C.tro,C.troB,[[5,.6],[12,3],[14,6],[16,12],[18,24],[20,48]],5]];
-  const paint=[
-    {dataLayer:'earth',symbolizer:new P.PolygonSymbolizer({fill:C.fondo})},
-    zona(C.resid,'residential'),zona(C.comer,'commercial','retail'),zona(C.indus,'industrial','railway'),zona(C.salud,'school','university','college','kindergarten','hospital'),
-    zona(C.verde,'park','garden','grass','grassland','recreation_ground','meadow','golf_course','village_green','playground','zoo'),zona(C.bosque,'wood','forest','scrub','cemetery','nature_reserve'),zona(C.cancha,'pitch','stadium'),
-    {dataLayer:'water',symbolizer:new P.PolygonSymbolizer({fill:C.agua}),filter:(z,f)=>f.geomType===3},
-    {dataLayer:'water',minzoom:13,symbolizer:new P.LineSymbolizer({color:C.agua,width:z=>P.exp(1.6,[[13,1],[18,7]])(z)}),filter:(z,f)=>f.geomType===2},
-    zona(gris?'#f1f1ef':'#e4e1ea','pedestrian'),
-    {dataLayer:'buildings',minzoom:14,symbolizer:new P.PolygonSymbolizer({fill:C.edif,stroke:C.edifB,width:z=>z>=16?.8:0}),filter:es('building','building_part')},
-    {dataLayer:'roads',minzoom:15,symbolizer:new P.LineSymbolizer({color:C.senda,dash:[4,3],dashColor:C.senda,dashWidth:1.3}),filter:es('path')},
-    ...vias.map(([f,,b,w,m])=>via(b,w.map(([z,a])=>[z,a+(z<14?.6:1.6)]),f,Math.max(m,m===12?13:m))),
-    ...vias.map(([f,c,,w,m])=>via(c,w,f,m)),
-    {dataLayer:'roads',symbolizer:new P.LineSymbolizer({color:C.riel,width:1.6}),filter:es('rail')}
-  ];
-  const letra='"Source Sans 3",sans-serif', nombre=['name:es','name'], halo={stroke:'#ffffff',width:3};
-  const rotulo=(f,min,px,peso)=>({dataLayer:'roads',minzoom:min,symbolizer:new P.LineLabelSymbolizer({labelProps:nombre,fill:C.texto,...halo,font:z=>peso+' '+(z>=17?px+1.5:px)+'px '+letra,position:2,repeatDistance:320}),filter:f});
-  const labels=[
-    {dataLayer:'places',maxzoom:14,symbolizer:new P.CenteredTextSymbolizer({labelProps:nombre,fill:C.texto,...halo,lineHeight:1.15,font:(z,f)=>'600 '+(f&&f.props.population_rank>9?18:14)+'px '+letra}),filter:es('locality'),sort:(a,b)=>(a.min_zoom||99)-(b.min_zoom||99)},
-    rotulo(det('trunk','motorway','primary','secondary'),13,13,600),
-    {dataLayer:'places',minzoom:14,maxzoom:17,symbolizer:new P.CenteredTextSymbolizer({labelProps:nombre,fill:C.barrio,...halo,lineHeight:1.15,font:'600 14px '+letra}),filter:es('neighbourhood')},
-    rotulo(det('tertiary'),14,12.5,400), rotulo(menor,16,12.5,400)
-  ];
-  if(!gris){
-    const grupos=[
-      ['#7a3fa0',15,'hotel','guest_house','hostel','motel','apartment','residential','commercial','office','company'],
-      ['#c0282d',15,'hospital','clinic','pharmacy','doctors','dentist','optician'],
-      ['#7d5a1e',15,'school','university','college','kindergarten','place_of_worship','library','townhall','police','fire_station','embassy','post_office','museum','theatre','cinema','stadium'],
-      ['#2f7a34',15,'park','garden','playground','sports_centre','pitch','fitness_centre'],
-      ['#1f5fa8',16,'bank','atm','fuel','bus_station','bus_stop','parking','supermarket','mall','marketplace'],
-      ['#b5560f',17,'restaurant','cafe','fast_food','bar','pub','bakery','ice_cream']];
-    const usados=new Set(grupos.flatMap(g=>g.slice(2)).concat(['crossing','traffic_signals','tree','speed_camera','turning_circle','grass']));
-    const lugar=(color,min,filter)=>({dataLayer:'pois',minzoom:min,sort:(a,b)=>(a.min_zoom||99)-(b.min_zoom||99),filter:(z,f)=>!!f.props.name&&filter(z,f)&&(z>=17||(f.props.min_zoom||99)<=z),
-      symbolizer:new P.GroupSymbolizer([new P.CircleSymbolizer({radius:3.5,fill:color,stroke:'#ffffff',width:1.2}),
-        new P.OffsetTextSymbolizer({labelProps:nombre,fill:color,...halo,offsetX:6,offsetY:4,lineHeight:1.1,maxLineChars:18,font:'600 12px '+letra})])});
-    grupos.forEach(([c,m,...k])=>labels.push(lugar(c,m,es(...k))));
-    labels.push(lugar('#6a5a86',18,(z,f)=>!usados.has(f.props.kind)));
-  }
-  labels.push({dataLayer:'buildings',minzoom:18,symbolizer:new P.CenteredTextSymbolizer({labelProps:['addr_housenumber'],fill:C.num,...halo,font:'400 11px '+letra}),filter:es('address')});
-  return {paintRules:paint,labelRules:labels,backgroundColor:C.fondo};
-}
 async function usarMapaLocal(resp){
   const blob=await resp.blob();
   await Promise.all([
@@ -499,9 +442,8 @@ async function usarMapaLocal(resp){
     script('https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js','sha384-pAKrddYWxjFAIJwatOtmmtq9ebz3ZwluHCEg3pqOMpOporUofLqz/l5hs+0LAWaH')]);
   const fuente=new pmtiles.PMTiles({getKey:()=>ARCHIVO_MAPA,getBytes:async(o,l)=>({data:await blob.slice(o,o+l).arrayBuffer()})});
   await fuente.getHeader();
-  if(document.fonts) await Promise.all(['400 12px','600 12px'].map(x=>document.fonts.load(x+' "Source Sans 3"'))).catch(()=>{});
-  const crear=gris=>protomapsL.leafletLayer({url:fuente,...estiloLocal(gris),maxDataZoom:15,maxZoom:20,bounds:COBERTURA,zIndex:2,attribution:'<a href="https://protomaps.com">Protomaps</a>'});
-  conLocal=true; capas.mapa.addLayer(crear(false)); capas.limpio.addLayer(crear(true));
+  const crear=flavor=>protomapsL.leafletLayer({url:fuente,flavor,lang:'es',maxDataZoom:15,maxZoom:20,bounds:COBERTURA,zIndex:2,attribution:'<a href="https://protomaps.com">Protomaps</a>'});
+  conLocal=true; capas.mapa.addLayer(crear('light')); capas.limpio.addLayer(crear('white'));
   ponerCapa(vista.capa);
   $('bajarMapa').textContent='Mapa sin internet listo'; $('bajarMapa').disabled=true;
 }
