@@ -143,11 +143,7 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
   #herr .btn{flex-direction:row;gap:8px;min-height:42px;font-size:15px}
   #gps{padding:8px 12px}
 }
-@media (max-width:760px){
-  #panel{position:fixed;inset:0 auto 0 0;width:min(368px,90vw);box-shadow:4px 0 26px rgba(20,38,32,.3);padding-top:env(safe-area-inset-top)}
-  #app.cerrado #panel{margin-left:0;transform:translateX(-105%)}
-  #app:not(.cerrado) #velo{display:block;position:fixed;inset:0;background:rgba(24,38,33,.45);z-index:20}
-  #cerrarPanel{display:inline-flex}
+@container (max-width:760px){
   #herr{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 10px} #herr .btn{gap:6px;min-height:40px;font-size:14px}
   #dibujo{gap:8px} #dibujo .btn{padding:0 13px} #guia{font-size:14px}
   #gps{grid-template-columns:repeat(6,1fr);gap:6px 10px}
@@ -155,6 +151,12 @@ textarea.campo{resize:vertical;min-height:84px;display:block}
   #gps dl div:nth-child(2){text-align:center} #gps dl div:nth-child(3){text-align:right}
   #gpsMsg{grid-column:1/-1;height:1.3em;white-space:nowrap}
   #gpsPrin{grid-column:span 3} #gpsFin{grid-column:span 3}
+}
+@media (max-width:760px){
+  #panel{position:fixed;inset:0 auto 0 0;width:min(368px,90vw);box-shadow:4px 0 26px rgba(20,38,32,.3);padding-top:env(safe-area-inset-top)}
+  #app.cerrado #panel{margin-left:0;transform:translateX(-105%)}
+  #app:not(.cerrado) #velo{display:block;position:fixed;inset:0;background:rgba(24,38,33,.45);z-index:20}
+  #cerrarPanel{display:inline-flex}
   #bCapas .btn{padding:0 13px}
 }
 @media (max-height:640px){
