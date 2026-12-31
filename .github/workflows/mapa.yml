@@ -1,0 +1,33 @@
+name: Generar mapa sin conexion
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/mapa.yml']
+permissions:
+  contents: write
+jobs:
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extraer Santa Cruz de la Sierra
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download v1.28.0 -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O /tmp/p.tgz || gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O /tmp/p.tgz
+          tar xzf /tmp/p.tgz -C /tmp pmtiles
+          for d in 0 1 2 3 4 5 6 7; do
+            f=$(date -u -d "-$d day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$f.pmtiles" >/dev/null; then break; fi
+          done
+          echo "Datos: $f"
+          /tmp/pmtiles extract "https://build.protomaps.com/$f.pmtiles" santa-cruz.pmtiles --bbox=-63.45,-18.02,-62.95,-17.45 --maxzoom=15
+          /tmp/pmtiles show santa-cruz.pmtiles
+          ls -l santa-cruz.pmtiles
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add santa-cruz.pmtiles
+          git diff --cached --quiet || git commit -m "Mapa de Santa Cruz, datos $f"
+          git pull --rebase && git push
