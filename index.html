@@ -110,6 +110,7 @@ svg.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #gps .btn{width:100%;padding:0 8px}
 
 /* Mapa */
+.leaflet-tile-pane .claro{filter:grayscale(1) contrast(.62) brightness(1.24)}
 .pin{background:none;border:0}
 .pin svg{width:34px;height:42px;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
 .leaflet-div-icon.leaflet-editing-icon{border:2px solid var(--fuerte);background:#fff;border-radius:50%}
@@ -368,15 +369,17 @@ const guardar = () => escribir(K_DATOS,datos);
 const okCentro = Array.isArray(vista.centro) && vista.centro.every(Number.isFinite) && Number.isFinite(vista.zoom);
 const map = L.map('mapa',{zoomControl:false,maxZoom:20}).setView(okCentro?vista.centro:CENTRO, okCentro?vista.zoom:ZOOM);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-const osm='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', carto=osm+' &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
 // OpenStreetMap rechaza páginas abiertas como archivo local (no envían remitente).
-// En ese caso se usa un mapa de calles con los mismos datos de OpenStreetMap.
+// En ese caso se usa el mapa de calles de Esri.
 const local = location.protocol!=='http:' && location.protocol!=='https:';
+const calles = clase => local
+  ? L.tileLayer(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,className:clase,attribution:'Mapa &copy; Esri'})
+  : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:clase,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
 const capas = {
-  mapa: local ? L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:carto})
-              : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:osm}),
-  satelite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imágenes &copy; Esri, Maxar, Earthstar Geographics'}),
-  limpio: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:carto})
+  mapa: calles(''),
+  satelite: L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imágenes &copy; Esri, Maxar, Earthstar Geographics'}),
+  limpio: calles('claro') // CARTO exige clave de acceso: se usa el mismo mapa en tonos grises claros
 };
 function ponerCapa(n){
   if(!Object.hasOwn(capas,n)) n='mapa';
